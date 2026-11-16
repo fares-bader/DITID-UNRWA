@@ -419,10 +419,12 @@
                              the "Generate" download button here only
                              makes sense on the config / preview page. --}}
                         <div class="box-footer text-right">
-                            <button type="submit" class="btn btn-success">
+                    @can('reports.export')
+                    <button type="submit" class="btn btn-success">
                                 <i class="fas fa-download icon-white" aria-hidden="true"></i>
                                 {{ trans('general.download') }}
                             </button>
+                    @endcan
                         </div>
                     @endunless
                 </div> <!--/.box.box-default-->

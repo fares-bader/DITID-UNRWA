@@ -55,6 +55,22 @@
                     id="parent_id_location_select"
                 />
 
+                <div class="form-group{{ $errors->has('is_warehouse') ? ' has-error' : '' }}">
+                    <label class="col-md-3 control-label" for="is_warehouse">{{ trans('general.warehouse_location') }}</label>
+                    <div class="col-md-7">
+                        <div class="checkbox">
+                            <label for="is_warehouse">
+                                <input id="is_warehouse" name="is_warehouse" type="checkbox" value="1" @checked(old('is_warehouse', $item->is_warehouse))>
+                                {{ trans('general.warehouse_location_toggle') }}
+                            </label>
+                        </div>
+                        <p class="help-block">{{ trans('general.warehouse_location_help') }}</p>
+                        @if ($errors->has('is_warehouse'))
+                            <span class="help-block">{{ $errors->first('is_warehouse') }}</span>
+                        @endif
+                    </div>
+                </div>
+
                 <x-input.user-select
                     :label="trans('admin/users/table.manager')"
                     name="manager_id"

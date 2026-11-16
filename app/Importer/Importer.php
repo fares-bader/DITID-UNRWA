@@ -371,7 +371,7 @@ abstract class Importer
             // "iterate everything" behavior when neither is provided so
             // CLI callers (ObjectImportCommand) and any external caller
             // hitting the API without offset/limit still work unchanged.
-            foreach ($this->csv->getRecords($headerRow) as $row) {
+            foreach ($this->recordsForImport($headerRow) as $row) {
                 // Fully blank rows (every cell empty, like ",,,,,,,,") carry
                 // no importable data. Skipping them before both the offset
                 // walk AND handle() means slice math, tallies, and per-row
@@ -406,6 +406,16 @@ abstract class Importer
             }
             Model::reguard();
         });
+    }
+
+    /**
+     * Return rows in the order they should be imported. Hierarchical importers
+     * override this to put parent rows before their children while preserving
+     * source order for rows without dependencies.
+     */
+    protected function recordsForImport(array $headerRow): iterable
+    {
+        return $this->csv->getRecords($headerRow);
     }
 
     abstract protected function handle($row);

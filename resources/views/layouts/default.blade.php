@@ -528,14 +528,14 @@
                             </li>
                         @endcan
                         <li class="header">{{ trans('general.inventory') }}</li>
-                        @if (Gate::allows('index', \App\Models\Asset::class) || Gate::allows('cmdb.view') || Gate::allows('view', \App\Models\License::class) || Gate::allows('index', \App\Models\Accessory::class) || Gate::allows('view', \App\Models\Consumable::class) || Gate::allows('view', \App\Models\Component::class))
+                        @can('inventory_dashboard.view')
                             <li{!! (request()->routeIs('inventory.dashboard') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('inventory.dashboard') }}">
                                     <i class="fas fa-chart-pie fa-fw" aria-hidden="true"></i>
                                     <span>{{ trans('general.inventory_dashboard') }}</span>
                                 </a>
                             </li>
-                        @endif
+                        @endcan
                         @can('index', \App\Models\Asset::class)
                                 <li class="treeview{{ (request()->is('statuslabels/*') || (request()->is('hardware*') && !request()->is('hardware/bulkcheckout') && !request()->is('hardware/quickscancheckin') && !request()->is('hardware/checkins/due') && !request()->is('hardware/audit/due') && !request()->is('hardware/bulkaudit')) ? ' active' : '') }}">
                                 <a href="#">
@@ -644,6 +644,9 @@
         </li>
         <li {!! (Request::is('cmdb/types*') ? ' class="active" aria-current="page"' : '') !!}>
             <a href="{{ route('cmdb.types.index') }}"><i class="fas fa-sitemap fa-fw" aria-hidden="true"></i> Object Types (Schemas)</a>
+        </li>
+        <li {!! (Request::is('cmdb/reports*') ? ' class="active" aria-current="page"' : '') !!}>
+            <a href="{{ route('cmdb.reports') }}"><i class="fas fa-file-excel fa-fw" aria-hidden="true"></i> {{ trans('general.cmdb_report') }}</a>
         </li>
     </ul>
 </li>
@@ -828,13 +831,15 @@
                                 <x-icon type="angle-left" class="pull-right fa-fw"/>
                             </a>
                             <ul class="treeview-menu">
-                                <li{!! (Request::is('unrwa-requests') ? ' class="active" aria-current="page"' : '') !!}>
-                                    <a href="{{ route('unrwa.requests.create') }}">
-                                        <i class="fas fa-desktop fa-fw" aria-hidden="true"></i>
-                                        {{ trans('general.request_it_equipment') }}
-                                    </a>
-                                </li>
-                                @can('unrwa_requests.manage')
+                                @can('unrwa_requests.submit')
+                                    <li{!! (Request::is('unrwa-requests') ? ' class="active" aria-current="page"' : '') !!}>
+                                        <a href="{{ route('unrwa.requests.create') }}">
+                                            <i class="fas fa-desktop fa-fw" aria-hidden="true"></i>
+                                            {{ trans('general.request_it_equipment') }}
+                                        </a>
+                                    </li>
+                                @endcan
+                                @can('unrwa_requests.view')
                                     <li{!! (Request::is('unrwa-requests/manage') ? ' class="active" aria-current="page"' : '') !!}>
                                         <a href="{{ route('unrwa.requests.manage') }}">
                                             <i class="fas fa-list-check fa-fw" aria-hidden="true"></i>

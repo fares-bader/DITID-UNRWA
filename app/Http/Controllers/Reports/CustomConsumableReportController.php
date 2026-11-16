@@ -52,7 +52,7 @@ class CustomConsumableReportController extends Controller
 
     public function run(CustomConsumableReportRequest $request)
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.export');
 
         ini_set('max_execution_time', config('app.report_time_limit', 12000)); // seconds; default 12000 (200 min)
 

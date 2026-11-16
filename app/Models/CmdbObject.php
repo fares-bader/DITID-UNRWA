@@ -18,6 +18,10 @@ class CmdbObject extends Model
         'attributes',
         'notes',
         'created_by',
+        'location_id',
+        'sublocation_id',
+        'department_id',
+        'subdepartment_id',
     ];
 
     protected $casts = [
@@ -38,6 +42,26 @@ class CmdbObject extends Model
     {
         return $this->belongsToMany(Asset::class, 'asset_cmdb_object', 'cmdb_object_id', 'asset_id')
                     ->withTimestamps();
+    }
+
+    public function location()
+    {
+        return $this->belongsTo(Location::class, 'location_id');
+    }
+
+    public function sublocation()
+    {
+        return $this->belongsTo(Location::class, 'sublocation_id');
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class, 'department_id');
+    }
+
+    public function subdepartment()
+    {
+        return $this->belongsTo(Department::class, 'subdepartment_id');
     }
     // ====== UNRWA Customization: Object-to-Object Relationships ======
     

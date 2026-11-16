@@ -20,6 +20,7 @@
                                 data-sort-order="asc"
                                 id="accessoriesReport"
                                 data-advanced-search="false"
+                                data-show-export="{{ auth()->user()->can('reports.export') ? 'true' : 'false' }}"
                                 class="table table-striped snipe-table"
                                 data-url="{{ route('api.accessories.index') }}"
                                 data-export-options='{

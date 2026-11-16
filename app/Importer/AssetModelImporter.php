@@ -37,6 +37,7 @@ class AssetModelImporter extends ItemImporter
         $this->setItemFromCsvIfPresent($row, 'min_amt');
         $this->setItemFromCsvIfPresent($row, 'eol');
         $this->setItemFromCsvIfPresent($row, 'notes');
+        $this->setItemFromCsvIfPresent($row, 'tag_color');
 
         // Lookup fields resolve a name to an id. Present-and-empty clears
         // the FK; absent preserves it. category_id is required per model

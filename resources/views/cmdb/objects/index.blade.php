@@ -26,6 +26,8 @@
                             <th>ID</th>
                             <th>Name (Identifier)</th>
                             <th>Type (Category)</th>
+                            <th>{{ trans('general.cmdb_location') }}</th>
+                            <th>{{ trans('general.cmdb_department') }}</th>
                             <th>Attributes</th>
                             <th>Linked Assets</th>
                             <th>Dependencies</th>
@@ -38,8 +40,10 @@
                         @forelse($objects as $obj)
                             <tr>
                                 <td>{{ $obj->id }}</td>
-                                <td style="font-weight: bold; font-size: 15px;">{{ $obj->name }}</td>
+                                <td style="font-weight: bold; font-size: 15px;"><a href="{{ route('cmdb.objects.show', $obj->id) }}">{{ $obj->name }} <i class="fas fa-external-link-alt text-muted" aria-hidden="true"></i></a></td>
                                 <td><span class="label label-info"><i class="{{ $obj->type->icon }}"></i> {{ $obj->type->name }}</span></td>
+                                <td>{{ collect([$obj->location?->name, $obj->sublocation?->name])->filter()->implode(' / ') ?: '—' }}</td>
+                                <td>{{ collect([$obj->department?->name, $obj->subdepartment?->name])->filter()->implode(' / ') ?: '—' }}</td>
                                 <td>
                                     <button type="button" class="btn btn-xs btn-default" data-toggle="popover" title="Configuration Details" data-html="true" 
                                             data-content="
@@ -81,7 +85,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="text-center text-muted">No configuration items have been created yet.</td>
+                                <td colspan="11" class="text-center text-muted">No configuration items have been created yet.</td>
                             </tr>
                         @endforelse
                     </tbody>

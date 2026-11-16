@@ -19,6 +19,7 @@
                   <table
                         data-cookie-id-table="depreciationReport"
                         data-id-table="depreciationReport"
+                        data-show-export="{{ auth()->user()->can('reports.export') ? 'true' : 'false' }}"
                         data-side-pagination="server"
                         data-sort-order="desc"
                         data-sort-name="created_at"

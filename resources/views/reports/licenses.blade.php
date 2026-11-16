@@ -15,6 +15,7 @@
                     <table
                             data-cookie-id-table="licensesReport"
                             data-id-table="licensesReport"
+                            data-show-export="{{ auth()->user()->can('reports.export') ? 'true' : 'false' }}"
                             data-side-pagination="client"
                             data-sort-order="asc"
                             id="licensesReport"

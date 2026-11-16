@@ -11,6 +11,7 @@ use App\Models\CmdbObjectType;
 use App\Models\Component;
 use App\Models\Consumable;
 use App\Models\License;
+use App\Models\Location;
 use App\Models\Manufacturer;
 use App\Models\Statuslabel;
 use App\Models\Supplier;
@@ -24,12 +25,15 @@ use Illuminate\Support\Facades\Gate;
 
 class InventoryDashboardController extends Controller
 {
+    private ?Collection $locationsForWarehouseChecks = null;
+
     private const TYPES = ['assets', 'cmdb', 'licenses', 'accessories', 'consumables', 'components'];
 
     private const GROUPS = ['category', 'model', 'supplier', 'manufacturer'];
 
     public function index(Request $request): View
     {
+        $this->authorize('inventory_dashboard.view');
         $availableTypes = $this->availableTypes();
         abort_if($availableTypes === [], 403);
 
@@ -42,9 +46,12 @@ class InventoryDashboardController extends Controller
             'supplier' => $request->string('supplier')->toString(),
             'manufacturer' => $request->string('manufacturer')->toString(),
             'status' => $request->string('status')->toString(),
-            'availability' => $request->query('availability', 'remaining') === 'all' ? 'all' : 'remaining',
+            'warehouse' => preg_match('/^\d+$/', $request->query('warehouse', '')) === 1 ? (string) $request->query('warehouse') : '',
             'group' => is_string($groupValue) && preg_match('/^-?\d+$/', $groupValue) === 1 ? $groupValue : null,
         ];
+        if ($filters['warehouse'] !== '') {
+            $this->authorize('view', Location::class);
+        }
 
         $summary = $this->summary($availableTypes);
         $filterOptions = $this->filterOptions($type);
@@ -71,7 +78,7 @@ class InventoryDashboardController extends Controller
     }
 
     /** @param array<string> $types
-     *  @return array<string, array{total: int, issued: int, remaining: int}>
+     *  @return array<string, array{total: int, issued: int, remaining: int, unavailable: int, warehouse: int|null}>
      */
     private function summary(array $types): array
     {
@@ -80,20 +87,28 @@ class InventoryDashboardController extends Controller
         if (in_array('assets', $types, true)) {
             $total = Asset::count();
             $issued = Asset::whereNotNull('assigned_to')->count();
-            $summary['assets'] = ['total' => $total, 'issued' => $issued, 'remaining' => max(0, $total - $issued)];
+            $warehouseIds = $this->warehouseLocationIds();
+            $remaining = Asset::RTD()->count();
+            $summary['assets'] = [
+                'total' => $total,
+                'issued' => $issued,
+                'remaining' => $remaining,
+                'unavailable' => max(0, $total - $issued - $remaining),
+                'warehouse' => $warehouseIds === [] ? 0 : Asset::whereIn('location_id', $warehouseIds)->count(),
+            ];
         }
 
         if (in_array('cmdb', $types, true)) {
             $total = CmdbObject::count();
             $linked = CmdbObject::has('assets')->count();
-            $summary['cmdb'] = ['total' => $total, 'issued' => min($total, $linked), 'remaining' => max(0, $total - $linked)];
+            $summary['cmdb'] = ['total' => $total, 'issued' => min($total, $linked), 'remaining' => max(0, $total - $linked), 'unavailable' => 0, 'warehouse' => null];
         }
 
         if (in_array('licenses', $types, true)) {
             $totals = License::query()->selectRaw('COALESCE(SUM((SELECT COUNT(*) FROM license_seats WHERE license_seats.license_id = licenses.id AND license_seats.deleted_at IS NULL AND (license_seats.assigned_to IS NOT NULL OR license_seats.asset_id IS NOT NULL))), 0) as issued, COALESCE(SUM((SELECT COUNT(*) FROM license_seats WHERE license_seats.license_id = licenses.id AND license_seats.deleted_at IS NULL AND license_seats.assigned_to IS NULL AND license_seats.asset_id IS NULL AND license_seats.unreassignable_seat = 0)), 0) as remaining')->first();
             $issued = (int) $totals->issued;
             $remaining = (int) $totals->remaining;
-            $summary['licenses'] = ['total' => $issued + $remaining, 'issued' => $issued, 'remaining' => $remaining];
+            $summary['licenses'] = ['total' => $issued + $remaining, 'issued' => $issued, 'remaining' => $remaining, 'unavailable' => 0, 'warehouse' => null];
         }
 
         foreach (['accessories' => [Accessory::class, 'accessories', 'accessories_checkout', 'accessory_id', 'qty'], 'consumables' => [Consumable::class, 'consumables', 'consumables_users', 'consumable_id', 'qty']] as $key => [$model, $table, $checkoutTable, $foreignKey, $quantityColumn]) {
@@ -104,7 +119,17 @@ class InventoryDashboardController extends Controller
                 )->selectRaw("COALESCE(SUM({$table}.{$quantityColumn}), 0) as total, COALESCE(SUM(CASE WHEN issued_items.issued > {$table}.{$quantityColumn} THEN {$table}.{$quantityColumn} ELSE COALESCE(issued_items.issued, 0) END), 0) as issued")->first();
                 $total = (int) $totals->total;
                 $issued = (int) $totals->issued;
-                $summary[$key] = ['total' => $total, 'issued' => $issued, 'remaining' => max(0, $total - $issued)];
+                $warehouseIds = $this->warehouseLocationIds();
+                $warehouse = 0;
+                if ($warehouseIds !== []) {
+                    $warehouseTotals = $model::query()->whereIn($table.'.location_id', $warehouseIds)->leftJoinSub(
+                        DB::table($checkoutTable)->select($foreignKey)->selectRaw('COUNT(*) as issued')->groupBy($foreignKey),
+                        'issued_items', 'issued_items.'.$foreignKey, '=', $table.'.id'
+                    )->selectRaw("COALESCE(SUM(CASE WHEN issued_items.issued > {$table}.{$quantityColumn} THEN 0 ELSE {$table}.{$quantityColumn} - COALESCE(issued_items.issued, 0) END), 0) as warehouse")
+                        ->value('warehouse');
+                    $warehouse = (int) $warehouseTotals;
+                }
+                $summary[$key] = ['total' => $total, 'issued' => $issued, 'remaining' => max(0, $total - $issued), 'unavailable' => 0, 'warehouse' => $warehouse];
             }
         }
 
@@ -115,7 +140,17 @@ class InventoryDashboardController extends Controller
             )->selectRaw('COALESCE(SUM(components.qty), 0) as total, COALESCE(SUM(CASE WHEN issued_items.issued > components.qty THEN components.qty ELSE COALESCE(issued_items.issued, 0) END), 0) as issued')->first();
             $total = (int) $totals->total;
             $issued = (int) $totals->issued;
-            $summary['components'] = ['total' => $total, 'issued' => $issued, 'remaining' => max(0, $total - $issued)];
+            $warehouseIds = $this->warehouseLocationIds();
+            $warehouse = 0;
+            if ($warehouseIds !== []) {
+                $warehouseTotals = Component::query()->whereIn('components.location_id', $warehouseIds)->leftJoinSub(
+                    DB::table('components_assets')->select('component_id')->selectRaw('SUM(assigned_qty) as issued')->groupBy('component_id'),
+                    'issued_items', 'issued_items.component_id', '=', 'components.id'
+                )->selectRaw('COALESCE(SUM(CASE WHEN issued_items.issued > components.qty THEN 0 ELSE components.qty - COALESCE(issued_items.issued, 0) END), 0) as warehouse')
+                    ->value('warehouse');
+                $warehouse = (int) $warehouseTotals;
+            }
+            $summary['components'] = ['total' => $total, 'issued' => $issued, 'remaining' => max(0, $total - $issued), 'unavailable' => 0, 'warehouse' => $warehouse];
         }
 
         return $summary;
@@ -149,25 +184,28 @@ class InventoryDashboardController extends Controller
                 'licenses' => collect(['available' => trans('general.inventory_available_status'), 'empty' => trans('general.inventory_no_stock')]),
                 default => collect(['available' => trans('general.inventory_available_status'), 'low' => trans('general.inventory_low_stock'), 'empty' => trans('general.inventory_no_stock')]),
             },
+            'warehouses' => Gate::allows('view', Location::class)
+                ? Location::where('is_warehouse', true)->orderBy('name')->get(['id', 'name', 'parent_id'])
+                : collect(),
         ];
     }
 
     private function groupRows(string $type, string $groupBy, array $filters): LengthAwarePaginator
     {
-        [$groupId, $groupName, $base, $total, $issued, $remaining] = $this->aggregateBase($type, $groupBy, $filters);
+        [$groupId, $groupName, $base, $total, $issued, $remaining, $unavailable, $warehouse] = $this->aggregateBase($type, $groupBy, $filters);
         if ($filters['group'] !== null) {
             $filters['group'] === '-1'
                 ? $base->whereRaw($groupId.' IS NULL')
                 : $base->whereRaw($groupId.' = ?', [$filters['group']]);
         }
 
-        return $base->selectRaw("COALESCE({$groupId}, -1) as group_key, COALESCE({$groupName}, ?) as group_name, COALESCE(SUM({$total}), 0) as total_count, COALESCE(SUM({$issued}), 0) as issued_count, COALESCE(SUM({$remaining}), 0) as remaining_count, COUNT(*) as item_count", [trans('general.inventory_not_set')])
+        return $base->selectRaw("COALESCE({$groupId}, -1) as group_key, COALESCE({$groupName}, ?) as group_name, COALESCE(SUM({$total}), 0) as total_count, COALESCE(SUM({$issued}), 0) as issued_count, COALESCE(SUM({$remaining}), 0) as remaining_count, COALESCE(SUM({$unavailable}), 0) as unavailable_count, SUM({$warehouse}) as warehouse_count, COUNT(*) as item_count", [trans('general.inventory_not_set')])
             ->groupByRaw("{$groupId}, {$groupName}")
             ->orderBy('group_name')
             ->paginate(30);
     }
 
-    /** @return array{string, string, Builder, string, string, string} */
+    /** @return array{string, string, Builder, string, string, string, string, string} */
     private function aggregateBase(string $type, string $groupBy, array $filters): array
     {
         if ($type === 'assets') {
@@ -177,23 +215,27 @@ class InventoryDashboardController extends Controller
                 ->leftJoin('manufacturers as inventory_manufacturers', 'inventory_manufacturers.id', '=', 'inventory_models.manufacturer_id');
             $this->applyCommonFilters($query, $type, $filters);
             if ($filters['status'] !== '') { $query->where('assets.status_id', $filters['status']); }
-            if ($filters['availability'] === 'remaining' && $filters['status'] === '') { $query->whereNull('assets.assigned_to'); }
+            $this->applyWarehouseFilter($query, $type, $filters);
             [$id, $name] = $this->groupColumns($groupBy, 'inventory_categories', 'inventory_models', 'inventory_suppliers', 'inventory_manufacturers', 'assets.supplier_id');
+            $remaining = $this->readyAssetExpression();
+            $unavailable = $this->unavailableAssetExpression();
+            $warehouse = $this->warehouseCountExpression('assets.location_id');
 
-            return [$id, $name, $query, '1', 'CASE WHEN assets.assigned_to IS NULL THEN 0 ELSE 1 END', 'CASE WHEN assets.assigned_to IS NULL THEN 1 ELSE 0 END'];
+            return [$id, $name, $query, '1', 'CASE WHEN assets.assigned_to IS NULL THEN 0 ELSE 1 END', $remaining, $unavailable, $warehouse];
         }
 
         if ($type === 'cmdb') {
             $query = CmdbObject::query()->leftJoin('cmdb_object_types as inventory_types', 'inventory_types.id', '=', 'cmdb_objects.type_id');
             if ($filters['model'] !== '') { $query->where('cmdb_objects.type_id', $filters['model']); }
             if ($filters['status'] === 'linked') { $query->has('assets'); }
-            elseif ($filters['status'] === 'unlinked' || ($filters['status'] === '' && $filters['availability'] === 'remaining')) { $query->doesntHave('assets'); }
+            elseif ($filters['status'] === 'unlinked') { $query->doesntHave('assets'); }
+            $this->applyWarehouseFilter($query, $type, $filters);
             $id = $groupBy === 'model' ? 'inventory_types.id' : 'NULL';
             $name = $groupBy === 'model' ? 'inventory_types.name' : 'NULL';
 
             $linkedAssetExists = 'EXISTS (SELECT 1 FROM asset_cmdb_object JOIN assets as linked_assets ON linked_assets.id = asset_cmdb_object.asset_id AND linked_assets.deleted_at IS NULL WHERE asset_cmdb_object.cmdb_object_id = cmdb_objects.id)';
 
-            return [$id, $name, $query, '1', 'CASE WHEN '.$linkedAssetExists.' THEN 1 ELSE 0 END', 'CASE WHEN '.$linkedAssetExists.' THEN 0 ELSE 1 END'];
+            return [$id, $name, $query, '1', 'CASE WHEN '.$linkedAssetExists.' THEN 1 ELSE 0 END', 'CASE WHEN '.$linkedAssetExists.' THEN 0 ELSE 1 END', '0', 'NULL'];
         }
 
         if ($type === 'licenses') {
@@ -202,13 +244,13 @@ class InventoryDashboardController extends Controller
                 ->leftJoin('manufacturers as inventory_manufacturers', 'inventory_manufacturers.id', '=', 'licenses.manufacturer_id');
             $this->applyCommonFilters($query, $type, $filters);
             $available = '(SELECT COUNT(*) FROM license_seats WHERE license_seats.license_id = licenses.id AND license_seats.deleted_at IS NULL AND license_seats.assigned_to IS NULL AND license_seats.asset_id IS NULL AND license_seats.unreassignable_seat = 0)';
-            if ($filters['availability'] === 'remaining' && $filters['status'] === '') { $query->whereRaw($available.' > 0'); }
             if ($filters['status'] === 'available') { $query->whereRaw($available.' > 0'); }
             if ($filters['status'] === 'empty') { $query->whereRaw($available.' = 0'); }
+            $this->applyWarehouseFilter($query, $type, $filters);
             [$id, $name] = $this->groupColumns($groupBy, 'inventory_categories', 'licenses', 'inventory_suppliers', 'inventory_manufacturers', 'licenses.supplier_id');
             $issued = '(SELECT COUNT(*) FROM license_seats WHERE license_seats.license_id = licenses.id AND license_seats.deleted_at IS NULL AND (license_seats.assigned_to IS NOT NULL OR license_seats.asset_id IS NOT NULL))';
 
-            return [$id, $name, $query, '('.$issued.' + '.$available.')', $issued, $available];
+            return [$id, $name, $query, '('.$issued.' + '.$available.')', $issued, $available, '0', 'NULL'];
         }
 
         $table = $type;
@@ -230,15 +272,17 @@ class InventoryDashboardController extends Controller
             $issued = '(SELECT COALESCE(SUM(components_assets.assigned_qty), 0) FROM components_assets WHERE components_assets.component_id = components.id)';
         }
         $available = '(CASE WHEN COALESCE('.$table.'.qty, 0) > '.$issued.' THEN COALESCE('.$table.'.qty, 0) - '.$issued.' ELSE 0 END)';
-        if ($filters['availability'] === 'remaining' && $filters['status'] === '') { $query->whereRaw($available.' > 0'); }
         if ($filters['status'] === 'available') { $query->whereRaw($available.' > COALESCE('.$table.'.min_amt, 0)'); }
         if ($filters['status'] === 'low') { $query->whereRaw($available.' > 0 AND '.$available.' <= COALESCE('.$table.'.min_amt, 0)'); }
         if ($filters['status'] === 'empty') { $query->whereRaw($available.' = 0'); }
+        $this->applyWarehouseFilter($query, $type, $filters);
         [$id, $name] = $this->groupColumns($groupBy, 'inventory_categories', $table, 'inventory_suppliers', 'inventory_manufacturers', $table.'.default_supplier_id');
 
         $issued = '(CASE WHEN '.$issued.' > COALESCE('.$table.'.qty, 0) THEN COALESCE('.$table.'.qty, 0) ELSE '.$issued.' END)';
 
-        return [$id, $name, $query, 'COALESCE('.$table.'.qty, 0)', $issued, $available];
+        $warehouse = $this->warehouseCountExpression($table.'.location_id', $available);
+
+        return [$id, $name, $query, 'COALESCE('.$table.'.qty, 0)', $issued, $available, '0', $warehouse];
     }
 
     /** @return array{string, string} */
@@ -250,6 +294,97 @@ class InventoryDashboardController extends Controller
             'manufacturer' => [$manufacturerAlias.'.id', $manufacturerAlias.'.name'],
             default => [$categoryAlias.'.id', $categoryAlias.'.name'],
         };
+    }
+
+    /** @return list<int> */
+    private function warehouseLocationIds(?int $warehouseId = null): array
+    {
+        $this->locationsForWarehouseChecks ??= Location::query()->get(['id', 'parent_id', 'is_warehouse']);
+
+        $warehouseRoots = $warehouseId === null
+            ? $this->locationsForWarehouseChecks->where('is_warehouse', true)->pluck('id')->map(fn ($id): int => (int) $id)->all()
+            : ($this->locationsForWarehouseChecks->contains(fn (Location $location): bool => (int) $location->id === $warehouseId && $location->is_warehouse) ? [$warehouseId] : []);
+
+        if ($warehouseRoots === []) {
+            return [];
+        }
+
+        $childrenByParent = [];
+        foreach ($this->locationsForWarehouseChecks as $location) {
+            if ($location->parent_id !== null) {
+                $childrenByParent[(int) $location->parent_id][] = (int) $location->id;
+            }
+        }
+
+        $locationIds = [];
+        $queue = $warehouseRoots;
+        for ($index = 0; $index < count($queue); $index++) {
+            $locationId = $queue[$index];
+            if (isset($locationIds[$locationId])) {
+                continue;
+            }
+
+            $locationIds[$locationId] = true;
+            array_push($queue, ...($childrenByParent[$locationId] ?? []));
+        }
+
+        return array_map('intval', array_keys($locationIds));
+    }
+
+    private function applyWarehouseFilter(Builder $query, string $type, array $filters): void
+    {
+        if ($filters['warehouse'] === '' || in_array($type, ['cmdb', 'licenses'], true)) {
+            return;
+        }
+
+        $locationIds = $this->warehouseLocationIds((int) $filters['warehouse']);
+        $locationColumn = ($type === 'assets' ? 'assets' : $type).'.location_id';
+
+        if ($locationIds === []) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->whereIn($locationColumn, $locationIds);
+    }
+
+    private function isWarehouseLocation(int|string|null $locationId): bool
+    {
+        return $locationId !== null && in_array((int) $locationId, $this->warehouseLocationIds(), true);
+    }
+
+    private function isReadyForIssue(Asset $asset): bool
+    {
+        return $asset->assigned_to === null
+            && Statuslabel::idsFor('deployable')->contains((int) $asset->status_id);
+    }
+
+    private function readyAssetExpression(): string
+    {
+        $statusIds = Statuslabel::idsFor('deployable')->map(fn ($id): int => (int) $id)->all();
+
+        return 'CASE WHEN assets.assigned_to IS NULL AND assets.status_id IN ('.implode(',', $statusIds === [] ? [0] : $statusIds).') THEN 1 ELSE 0 END';
+    }
+
+    private function unavailableAssetExpression(): string
+    {
+        $statusIds = Statuslabel::idsFor('deployable')->map(fn ($id): int => (int) $id)->all();
+        $deployableIds = implode(',', $statusIds === [] ? [0] : $statusIds);
+
+        return 'CASE WHEN assets.assigned_to IS NULL AND (assets.status_id IS NULL OR assets.status_id NOT IN ('.$deployableIds.')) THEN 1 ELSE 0 END';
+    }
+
+    private function warehouseCountExpression(string $locationColumn, string $quantityExpression = '1'): string
+    {
+        $locationIds = $this->warehouseLocationIds();
+        if ($locationIds === []) {
+            return '0';
+        }
+
+        $ids = implode(',', array_map('intval', $locationIds));
+
+        return 'CASE WHEN '.$locationColumn.' IN ('.$ids.') THEN '.$quantityExpression.' ELSE 0 END';
     }
 
     private function applyCommonFilters(Builder $query, string $type, array $filters, bool $hasAggregateJoins = true): void
@@ -288,10 +423,10 @@ class InventoryDashboardController extends Controller
     private function inventoryRows(string $type, string $groupBy, array $filters): LengthAwarePaginator
     {
         if ($type === 'assets') {
-            $query = Asset::query()->with(['model.category', 'model.manufacturer', 'supplier', 'status'])->select(['id', 'asset_tag', 'model_id', 'status_id', 'assigned_to', 'supplier_id']);
+            $query = Asset::query()->with(['model.category', 'model.manufacturer', 'supplier', 'status'])->select(['id', 'asset_tag', 'model_id', 'status_id', 'assigned_to', 'supplier_id', 'location_id']);
             $this->applyCommonFilters($query, $type, $filters, false);
             if ($filters['status'] !== '') { $query->where('status_id', $filters['status']); }
-            if ($filters['availability'] === 'remaining' && $filters['status'] === '') { $query->whereNull('assigned_to'); }
+            $this->applyWarehouseFilter($query, $type, $filters);
             $this->applyGroupConstraint($query, $type, $groupBy, $filters['group']);
 
             return $query->paginate(30)->through(fn (Asset $asset): array => [
@@ -303,7 +438,9 @@ class InventoryDashboardController extends Controller
                 'status' => $asset->status?->name ?? trans('general.inventory_unknown_status'),
                 'total' => 1,
                 'issued' => $asset->assigned_to ? 1 : 0,
-                'remaining' => $asset->assigned_to ? 0 : 1,
+                'remaining' => $this->isReadyForIssue($asset) ? 1 : 0,
+                'unavailable' => ! $asset->assigned_to && ! $this->isReadyForIssue($asset) ? 1 : 0,
+                'warehouse' => $this->isWarehouseLocation($asset->location_id) ? 1 : 0,
                 'url' => route('hardware.show', $asset->id),
             ]);
         }
@@ -312,7 +449,7 @@ class InventoryDashboardController extends Controller
             $query = CmdbObject::query()->with('type')->withCount('assets');
             if ($filters['model'] !== '') { $query->where('type_id', $filters['model']); }
             if ($filters['status'] === 'linked') { $query->has('assets'); }
-            elseif ($filters['status'] === 'unlinked' || ($filters['status'] === '' && $filters['availability'] === 'remaining')) { $query->doesntHave('assets'); }
+            elseif ($filters['status'] === 'unlinked') { $query->doesntHave('assets'); }
             $this->applyGroupConstraint($query, $type, $groupBy, $filters['group']);
 
             return $query->paginate(30)->through(fn (CmdbObject $item): array => [
@@ -325,6 +462,8 @@ class InventoryDashboardController extends Controller
                 'total' => 1,
                 'issued' => $item->assets_count > 0 ? 1 : 0,
                 'remaining' => $item->assets_count > 0 ? 0 : 1,
+                'unavailable' => 0,
+                'warehouse' => null,
                 'url' => route('cmdb.objects.index'),
             ]);
         }
@@ -346,6 +485,7 @@ class InventoryDashboardController extends Controller
         };
         $this->applyCommonFilters($query, $type, $filters, false);
         $this->applyStatusAndAvailability($query, $type, $filters);
+        $this->applyWarehouseFilter($query, $type, $filters);
         $this->applyGroupConstraint($query, $type, $groupBy, $filters['group']);
 
         return $query->paginate(30)->through(function ($item) use ($type): array {
@@ -354,11 +494,13 @@ class InventoryDashboardController extends Controller
                 $issued = (int) $item->issued_count;
                 $remaining = (int) $item->available_count;
                 $supplier = $item->supplier?->name;
+                $warehouse = null;
             } else {
                 $total = (int) $item->qty;
                 $issued = min($total, (int) $item->issued_count);
                 $remaining = max(0, $total - $issued);
                 $supplier = $item->defaultSupplier?->name;
+                $warehouse = $this->isWarehouseLocation($item->location_id) ? $remaining : 0;
             }
 
             return [
@@ -371,6 +513,8 @@ class InventoryDashboardController extends Controller
                 'total' => $total,
                 'issued' => $issued,
                 'remaining' => $remaining,
+                'unavailable' => 0,
+                'warehouse' => $warehouse,
                 'url' => route($type.'.show', $item->id),
             ];
         });
@@ -380,7 +524,7 @@ class InventoryDashboardController extends Controller
     {
         if ($type === 'licenses') {
             $available = '(SELECT COUNT(*) FROM license_seats WHERE license_seats.license_id = licenses.id AND license_seats.deleted_at IS NULL AND license_seats.assigned_to IS NULL AND license_seats.asset_id IS NULL AND license_seats.unreassignable_seat = 0)';
-            if (($filters['availability'] === 'remaining' && $filters['status'] === '') || $filters['status'] === 'available') { $query->whereRaw($available.' > 0'); }
+            if ($filters['status'] === 'available') { $query->whereRaw($available.' > 0'); }
             if ($filters['status'] === 'empty') { $query->whereRaw($available.' = 0'); }
 
             return;
@@ -392,7 +536,6 @@ class InventoryDashboardController extends Controller
         else { $issued = '(SELECT COALESCE(SUM(components_assets.assigned_qty), 0) FROM components_assets WHERE components_assets.component_id = components.id)'; }
         $remaining = '(CASE WHEN COALESCE('.$table.'.qty, 0) > '.$issued.' THEN COALESCE('.$table.'.qty, 0) - '.$issued.' ELSE 0 END)';
 
-        if ($filters['availability'] === 'remaining' && $filters['status'] === '') { $query->whereRaw($remaining.' > 0'); }
         if ($filters['status'] === 'available') { $query->whereRaw($remaining.' > COALESCE('.$table.'.min_amt, 0)'); }
         if ($filters['status'] === 'low') { $query->whereRaw($remaining.' > 0 AND '.$remaining.' <= COALESCE('.$table.'.min_amt, 0)'); }
         if ($filters['status'] === 'empty') { $query->whereRaw($remaining.' = 0'); }

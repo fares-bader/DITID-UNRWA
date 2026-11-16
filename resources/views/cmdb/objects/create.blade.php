@@ -39,6 +39,22 @@
                         </div>
                     </div>
 
+                    <div class="row">
+                        <div class="col-md-12">
+                            <hr>
+                            <h4 class="text-primary"><i class="fas fa-location-dot" aria-hidden="true"></i> {{ trans('general.cmdb_associations_title') }}</h4>
+                            <p class="text-muted">{{ trans('general.cmdb_associations_help') }}</p>
+                        </div>
+                        @include('cmdb.partials.hierarchy-fields', [
+                            'idPrefix' => 'object',
+                            'namePrefix' => '',
+                            'selectedLocation' => old('location_id', ''),
+                            'selectedSublocation' => old('sublocation_id', ''),
+                            'selectedDepartment' => old('department_id', ''),
+                            'selectedSubdepartment' => old('subdepartment_id', ''),
+                        ])
+                    </div>
+
                     <hr>
                     <div id="dynamic-fields-wrapper" role="region" aria-label="Configuration fields" aria-live="polite" style="background: #fdfdfd; padding: 15px; border: 1px dashed #ccc; border-radius: 5px;">
                         <p class="text-muted text-center" id="dynamic-placeholder"><i class="fas fa-magic"></i> Select a Configuration Type to load fields...</p>
@@ -66,6 +82,61 @@
     $(document).ready(function() {
         var cmdbTypes = @json($types);
         var previousValues = @json(old('dynamic_fields', []));
+        var previousHierarchyValues = {
+            location_id: @json(old('location_id')),
+            sublocation_id: @json(old('sublocation_id')),
+            department_id: @json(old('department_id')),
+            subdepartment_id: @json(old('subdepartment_id'))
+        };
+        var restoringSubmittedValues = @json(session()->hasOldInput('type_id'));
+        var initialTypeChange = true;
+
+        function syncHierarchyChild(parent, clearInvalidSelection) {
+            var child = document.querySelector(parent.dataset.childSelect);
+            if (!child) {
+                return;
+            }
+
+            child.disabled = !parent.value;
+            Array.from(child.options).forEach(function(option) {
+                if (!option.dataset.parentId) {
+                    return;
+                }
+                option.hidden = !parent.value || option.dataset.parentId !== parent.value;
+            });
+
+            var selectedOption = child.options[child.selectedIndex];
+            if (clearInvalidSelection && selectedOption && selectedOption.dataset.parentId !== parent.value) {
+                child.value = '';
+            }
+        }
+
+        document.querySelectorAll('.cmdb-hierarchy-parent').forEach(function(parent) {
+            parent.addEventListener('change', function() {
+                syncHierarchyChild(parent, true);
+            });
+            syncHierarchyChild(parent, false);
+        });
+
+        function applyTypeDefaults(selectedType, usePreviousValues) {
+            [
+                ['location_id', 'sublocation_id', 'default_location_id', 'default_sublocation_id', '#object-location', '#object-sublocation'],
+                ['department_id', 'subdepartment_id', 'default_department_id', 'default_subdepartment_id', '#object-department', '#object-subdepartment']
+            ].forEach(function(fields) {
+                var parentValue = usePreviousValues && restoringSubmittedValues
+                    ? (previousHierarchyValues[fields[0]] || '')
+                    : (selectedType[fields[2]] || '');
+                var childValue = usePreviousValues && restoringSubmittedValues
+                    ? (previousHierarchyValues[fields[1]] || '')
+                    : (selectedType[fields[3]] || '');
+                var parent = document.querySelector(fields[4]);
+                var child = document.querySelector(fields[5]);
+
+                parent.value = parentValue;
+                parent.dispatchEvent(new Event('change', { bubbles: true }));
+                child.value = childValue;
+            });
+        }
 
         $('#type_id').on('change', function() {
             var selectedId = $(this).val();
@@ -80,6 +151,10 @@
             }
 
             var selectedType = cmdbTypes.find(t => t.id == selectedId);
+            if (selectedType) {
+                applyTypeDefaults(selectedType, initialTypeChange);
+            }
+            initialTypeChange = false;
             
             if(selectedType && selectedType.schema_definition && selectedType.schema_definition.length > 0) {
                 var $row = $('<div class="row">');

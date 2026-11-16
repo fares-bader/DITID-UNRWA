@@ -28,6 +28,25 @@ return [
         'name' => 'CSV Import',
         'note' => 'This will allow users to import even if access to users, assets, etc is denied elsewhere.',
     ],
+    'import-permissions' => [
+        'name' => 'صلاحيات الاستيراد',
+        'note' => 'تحدد أنواع السجلات التي يمكن للمستخدم استيرادها. صلاحية الاستيراد القديمة ما زالت تمنح الوصول إلى كل الأنواع.',
+    ],
+    'importsassets' => ['name' => 'استيراد الأصول'],
+    'importsasset-history' => ['name' => 'استيراد سجل حركة الأصول'],
+    'importsasset-models' => ['name' => 'استيراد موديلات الأصول'],
+    'importsaccessories' => ['name' => 'استيراد الملحقات'],
+    'importscomponents' => ['name' => 'استيراد المكونات'],
+    'importsconsumables' => ['name' => 'استيراد المواد الاستهلاكية'],
+    'importslicenses' => ['name' => 'استيراد التراخيص'],
+    'importsusers' => ['name' => 'استيراد المستخدمين'],
+    'importslocations' => ['name' => 'استيراد المواقع'],
+    'importssuppliers' => ['name' => 'استيراد الموردين'],
+    'importsmanufacturers' => ['name' => 'استيراد الشركات المصنّعة'],
+    'importscategories' => ['name' => 'استيراد الفئات'],
+    'importsdepartments' => ['name' => 'استيراد الأقسام'],
+    'importscustom-fields' => ['name' => 'استيراد الحقول المخصصة'],
+    'importsfieldsets' => ['name' => 'استيراد مجموعات الحقول'],
 
     'reports' => [
         'name' => 'Reports Access',
@@ -451,6 +470,105 @@ return [
     ],
     'depreciationscreate' => [
         'name' => 'Create Depreciation Records',
+    ],
+
+    'reportsview' => [
+        'name' => 'عرض التقارير',
+    ],
+    'reportsexport' => [
+        'name' => 'تصدير التقارير',
+        'note' => 'تتطلب صلاحية عرض التقارير، وتسمح بتصدير بياناتها.',
+    ],
+    'reportstemplatesmanage' => [
+        'name' => 'إدارة قوالب التقارير',
+        'note' => 'تتطلب صلاحية عرض التقارير، وتسمح بإنشاء قوالب المستخدم وإدارتها.',
+    ],
+    'reportsacceptancemanage' => [
+        'name' => 'إدارة استلام الأصول',
+        'note' => 'تتطلب صلاحية عرض التقارير، وتسمح بإرسال التذكيرات وحذف سجلات الاستلام.',
+    ],
+    'activityview' => [
+        'name' => 'عرض تقرير النشاط',
+        'note' => 'تسمح بعرض تقرير النشاط وتصديره.',
+    ],
+    'document-center' => [
+        'name' => 'مركز المستندات',
+        'note' => 'تتحكم بالوصول إلى أذونات التسليم والمستندات الموقعة.',
+    ],
+    'document-centerview' => [
+        'name' => 'عرض مركز المستندات',
+        'note' => 'تسمح بعرض سجلات المستندات وسجل التسليم.',
+    ],
+    'document-centerprint' => [
+        'name' => 'طباعة أذونات التسليم المجمعة',
+    ],
+    'document-centerupload-signed' => [
+        'name' => 'رفع المستندات الموقعة',
+    ],
+    'document-centerdownload-signed' => [
+        'name' => 'تنزيل المستندات الموقعة',
+    ],
+    'unrwa-requests' => [
+        'name' => 'طلبات الأونروا',
+        'note' => 'تتحكم بقائمة الطلبات وبطلبات المستخدم الذاتية.',
+    ],
+    'unrwa-requestsview' => [
+        'name' => 'عرض جميع الطلبات',
+    ],
+    'unrwa-requestssubmit' => [
+        'name' => 'إرسال طلبات المعدات',
+        'note' => 'تسمح بإرسال الطلبات وعرض سجل طلبات المستخدم نفسه.',
+    ],
+    'unrwa-requestsfulfill' => [
+        'name' => 'تنفيذ تسليم الطلبات',
+        'note' => 'تتطلب أيضاً صلاحية تسليم الأصول إلى المستخدمين.',
+    ],
+    'unrwa-requestsedit' => [
+        'name' => 'تعديل الطلبات',
+    ],
+    'unrwa-requestscancel' => [
+        'name' => 'إلغاء الطلبات أو رفضها',
+    ],
+    'unrwa-requestsmanage' => [
+        'name' => 'إدارة كاملة للطلبات (صلاحية قديمة)',
+        'note' => 'تمنح جميع صلاحيات الطلبات. ألغِ تحديدها لاستخدام صلاحيات العرض والتسليم والتعديل والإلغاء المنفصلة.',
+    ],
+    'maintenance-types' => [
+        'name' => 'أنواع الصيانة',
+        'note' => 'تتحكم بإدارة تعريفات أنواع الصيانة.',
+    ],
+    'maintenancesview' => [
+        'name' => 'عرض أنواع الصيانة',
+    ],
+    'maintenancescreate' => [
+        'name' => 'إنشاء أنواع الصيانة',
+    ],
+    'maintenancesedit' => [
+        'name' => 'تعديل أنواع الصيانة',
+    ],
+    'maintenancesdelete' => [
+        'name' => 'حذف أنواع الصيانة',
+    ],
+    'inventory-dashboard' => [
+        'name' => 'لوحة المخزون',
+        'note' => 'تسمح بفتح ملخص المخزون، وتبقى التفاصيل مقيدة بصلاحيات نوع المخزون نفسه.',
+    ],
+    'inventory-dashboardview' => [
+        'name' => 'عرض لوحة المخزون',
+    ],
+    'load-notes' => [
+        'name' => 'أذونات التسليم',
+        'note' => 'تتحكم بطباعة أذونات تسليم الأصول.',
+    ],
+    'load-notesprint' => [
+        'name' => 'طباعة أذونات التسليم',
+    ],
+    'check-in-receipts' => [
+        'name' => 'إيصالات الاستلام',
+        'note' => 'تتحكم بطباعة إيصالات استلام الأصول.',
+    ],
+    'check-in-receiptsprint' => [
+        'name' => 'طباعة إيصالات الاستلام',
     ],
 
     'grant_all' => 'Grant all permissions for :area',

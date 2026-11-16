@@ -16,6 +16,7 @@ class UnrwaRequestController extends Controller
 {
 public function index()
     {
+        $this->authorize('unrwa_requests.view');
         $user = Auth::user();
 
         $requestStatus = request()->query('status');
@@ -107,6 +108,7 @@ public function index()
 
     public function show(int $id): View
     {
+        $this->authorize('unrwa_requests.view');
         $assetRequest = UnrwaAssetRequest::with([
             'user.department',
             'user.location',
@@ -164,6 +166,7 @@ public function index()
 
     public function create()
     {
+        $this->authorize('unrwa_requests.submit');
         $user = Auth::user();
         $categories = Category::where('category_type', 'asset')->orderBy('name', 'asc')->get();
         $isManagerOrAdmin = $user->isSuperUser() || $user->hasAccess('admin');
@@ -191,6 +194,7 @@ public function index()
 
     public function store(Request $request)
     {
+        $this->authorize('unrwa_requests.submit');
         $user = Auth::user();
         $isManagerOrAdmin = $user->isSuperUser() || $user->hasAccess('admin');
 
@@ -226,6 +230,7 @@ public function index()
 
     public function update(Request $request, $id)
     {
+        $this->authorize('unrwa_requests.edit');
         $user = Auth::user();
         
 
@@ -248,6 +253,7 @@ public function index()
 
     public function cancel($id)
     {
+        $this->authorize('unrwa_requests.cancel');
         $user = Auth::user();
 
         $assetRequest = UnrwaAssetRequest::findOrFail($id);
@@ -259,6 +265,8 @@ public function index()
 
     public function fulfill($id)
     {
+        $this->authorize('unrwa_requests.fulfill');
+        $this->authorize('checkout', Asset::class);
         $user = Auth::user();
 
         $request = UnrwaAssetRequest::with(['user', 'category', 'assetModel'])
@@ -291,6 +299,8 @@ public function index()
     }
     public function bulkFulfill(Request $request)
     {
+        $this->authorize('unrwa_requests.fulfill');
+        $this->authorize('checkout', Asset::class);
         $user = Auth::user();
 
         $requestIds = array_values(array_unique($request->input('request_ids', [])));

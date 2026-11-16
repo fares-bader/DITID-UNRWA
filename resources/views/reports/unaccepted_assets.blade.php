@@ -11,6 +11,7 @@
 @section('header_right')
 
     <div class="btn-toolbar" role="toolbar">
+        @can('reports.export')
         <div class="btn-group mr-2" role="group">
             @if($showDeleted)
                 <a href="{{ route('reports/unaccepted_assets') }}" class="btn btn-default" ><i class="fa fa-trash icon-white" aria-hidden="true"></i> {{ trans('general.hide_deleted') }}</a>
@@ -18,6 +19,7 @@
                 <a href="{{ route('reports/unaccepted_assets', ['deleted' => 'deleted']) }}" class="btn btn-default" ><i class="fa fa-trash icon-white" aria-hidden="true"></i> {{ trans('general.show_deleted') }}</a>
             @endif
         </div>
+        @endcan
         <div class="btn-group mr-2" role="group">
             <form method="POST" action="{{ route('reports/export/unaccepted_assets') }}" accept-charset="UTF-8" class="form-horizontal">
             {{csrf_field()}}
@@ -40,6 +42,7 @@
                 data-side-pagination="client"
                 data-sort-order="asc"
                 data-sort-name="created_at"
+                data-show-export="{{ auth()->user()->can('reports.export') ? 'true' : 'false' }}"
                 data-advanced-search="false"
                 id="unacceptedAssetsReport"
                 class="table table-striped snipe-table"
@@ -96,6 +99,7 @@
                           <td class="text-nowrap">
 
                                   @unless($item->acceptance->trashed())
+                                      @can('reports.acceptance.manage')
                                       <form method="post" class="white-space: nowrap;" action="{{ route('reports/unaccepted_assets_sent_reminder') }}">
                                           @csrf
                                           <input type="hidden" name="acceptance_id" value="{{ $item->acceptance_id }}">
@@ -120,6 +124,7 @@
                                               <i class="fa fa-trash"></i>
                                           </a>
                                       </form>
+                                      @endcan
                                   @endunless
                           </td>
                       </tr>

@@ -2,6 +2,28 @@
 @section('title', isset($type) ? 'Edit CMDB Object Type' : 'Create CMDB Object Type')
 
 @section('content')
+@push('css')
+<style>
+    .cmdb-icon-dropdown { position:relative; max-width:420px; }
+    .cmdb-icon-trigger { display:flex; align-items:center; width:100%; min-height:38px; gap:9px; padding:7px 11px; color:#40566b; background:#fff; border:1px solid #cbd5df; border-radius:5px; text-align:left; }
+    .cmdb-icon-trigger:hover,.cmdb-icon-trigger[aria-expanded="true"] { border-color:#2585ad; }
+    .cmdb-icon-trigger:focus-visible { outline:3px solid #54a9d5; outline-offset:2px; }
+    .cmdb-icon-trigger-preview { width:18px; color:#176b91; text-align:center; }
+    .cmdb-icon-trigger-name { flex:1; font-weight:600; }
+    .cmdb-icon-trigger-caret { color:#718096; font-size:11px; transition:transform .15s ease; }
+    .cmdb-icon-trigger[aria-expanded="true"] .cmdb-icon-trigger-caret { transform:rotate(180deg); }
+    .cmdb-icon-menu { position:absolute; z-index:1050; top:calc(100% + 4px); left:0; right:0; max-height:250px; overflow-y:auto; padding:4px; background:#fff; border:1px solid #d6e0e8; border-radius:6px; box-shadow:0 8px 20px rgba(32,54,75,.16); opacity:0; visibility:hidden; transform:translateY(-4px); transition:opacity .14s ease,transform .14s ease,visibility .14s ease; }
+    .cmdb-icon-menu.is-open { opacity:1; visibility:visible; transform:translateY(0); }
+    .cmdb-icon-option { display:flex; align-items:center; width:100%; gap:10px; padding:7px 9px; color:#40566b; background:transparent; border:0; border-radius:4px; text-align:left; }
+    .cmdb-icon-option:hover,.cmdb-icon-option:focus-visible { color:#124f7c; background:#eef7fb; outline:0; }
+    .cmdb-icon-option[aria-selected="true"] { color:#124f7c; background:#e6f3f8; font-weight:600; }
+    .cmdb-icon-option > i:first-child { width:18px; color:#176b91; text-align:center; }
+    .cmdb-icon-option-check { margin-left:auto; color:#16804a; visibility:hidden; }
+    .cmdb-icon-option[aria-selected="true"] .cmdb-icon-option-check { visibility:visible; }
+    @media (prefers-reduced-motion: reduce) { .cmdb-icon-trigger-caret,.cmdb-icon-menu { transition:none; } }
+</style>
+@endpush
+
 <div class="row">
     <div class="col-md-8 col-md-offset-2">
         <div class="box box-primary">
@@ -30,10 +52,68 @@
                             <input type="text" class="form-control" name="name" placeholder="e.g. WAN Link, Server, Router" required value="{{ old('name', $type->name ?? '') }}">
                             {!! $errors->first('name', '<span class="help-block">:message</span>') !!}
                         </div>
-                        <div class="col-md-6 form-group">
-                            <label>Icon Class (FontAwesome Icon)</label>
-                            <input type="text" class="form-control" name="icon" placeholder="fas fa-server" value="{{ old('icon', $type->icon ?? 'fas fa-server') }}">
+                        <div class="col-md-6 form-group {{ $errors->has('icon') ? 'has-error' : '' }}">
+                            @php
+                                $iconOptions = [
+                                    'fas fa-server' => trans('general.cmdb_icon_server'),
+                                    'fas fa-network-wired' => trans('general.cmdb_icon_network'),
+                                    'fas fa-diagram-project' => trans('general.cmdb_icon_diagram'),
+                                    'fas fa-database' => trans('general.cmdb_icon_database'),
+                                    'fas fa-cloud' => trans('general.cmdb_icon_cloud'),
+                                    'fas fa-desktop' => trans('general.cmdb_icon_desktop'),
+                                    'fas fa-laptop' => trans('general.cmdb_icon_laptop'),
+                                    'fas fa-microchip' => trans('general.cmdb_icon_microchip'),
+                                    'fas fa-wifi' => trans('general.cmdb_icon_wifi'),
+                                    'fas fa-shield-halved' => trans('general.cmdb_icon_shield'),
+                                    'fas fa-lock' => trans('general.cmdb_icon_lock'),
+                                    'fas fa-globe' => trans('general.cmdb_icon_globe'),
+                                    'fas fa-phone' => trans('general.cmdb_icon_phone'),
+                                    'fas fa-print' => trans('general.cmdb_icon_printer'),
+                                    'fas fa-hard-drive' => trans('general.cmdb_icon_drive'),
+                                    'fas fa-cube' => trans('general.cmdb_icon_cube'),
+                                    'fas fa-building' => trans('general.cmdb_icon_building'),
+                                    'fas fa-camera' => trans('general.cmdb_icon_camera'),
+                                    'fas fa-plug' => trans('general.cmdb_icon_plug'),
+                                    'fas fa-tower-broadcast' => trans('general.cmdb_icon_broadcast'),
+                                ];
+                                $selectedIcon = old('icon', $type->icon ?? 'fas fa-server') ?: 'fas fa-server';
+                                if (! array_key_exists($selectedIcon, $iconOptions)) {
+                                    $iconOptions = [$selectedIcon => trans('general.cmdb_icon_current')] + $iconOptions;
+                                }
+                            @endphp
+                            <label id="cmdb-icon-picker-label" for="cmdb-icon-trigger">{{ trans('general.cmdb_icon_picker') }}</label>
+                            <div class="cmdb-icon-dropdown" id="cmdb-icon-dropdown">
+                                <input type="hidden" name="icon" id="cmdb-icon-value" value="{{ $selectedIcon }}">
+                                <button type="button" class="cmdb-icon-trigger" id="cmdb-icon-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="cmdb-icon-options" aria-labelledby="cmdb-icon-picker-label cmdb-icon-selected-name">
+                                    <i class="cmdb-icon-trigger-preview {{ $selectedIcon }}" id="cmdb-icon-selected-preview" aria-hidden="true"></i>
+                                    <span class="cmdb-icon-trigger-name" id="cmdb-icon-selected-name">{{ $iconOptions[$selectedIcon] }}</span>
+                                    <i class="fas fa-chevron-down cmdb-icon-trigger-caret" aria-hidden="true"></i>
+                                </button>
+                                <div class="cmdb-icon-menu" id="cmdb-icon-options" role="listbox" aria-labelledby="cmdb-icon-picker-label" aria-hidden="true">
+                                @foreach ($iconOptions as $iconClass => $iconLabel)
+                                    <button type="button" class="cmdb-icon-option" role="option" data-icon="{{ $iconClass }}" data-label="{{ $iconLabel }}" aria-selected="{{ $selectedIcon === $iconClass ? 'true' : 'false' }}">
+                                        <i class="{{ $iconClass }}" aria-hidden="true"></i>
+                                        <span>{{ $iconLabel }}</span>
+                                        <i class="fas fa-check cmdb-icon-option-check" aria-hidden="true"></i>
+                                    </button>
+                                @endforeach
+                                </div>
+                            </div>
+                            {!! $errors->first('icon', '<span class="help-block">:message</span>') !!}
                         </div>
+                        <div class="col-md-12">
+                            <hr>
+                            <h4 class="text-primary"><i class="fas fa-location-dot" aria-hidden="true"></i> {{ trans('general.cmdb_default_associations') }}</h4>
+                            <p class="text-muted">{{ trans('general.cmdb_associations_help') }}</p>
+                        </div>
+                        @include('cmdb.partials.hierarchy-fields', [
+                            'idPrefix' => 'type-default',
+                            'namePrefix' => 'default_',
+                            'selectedLocation' => old('default_location_id', $type->default_location_id ?? ''),
+                            'selectedSublocation' => old('default_sublocation_id', $type->default_sublocation_id ?? ''),
+                            'selectedDepartment' => old('default_department_id', $type->default_department_id ?? ''),
+                            'selectedSubdepartment' => old('default_subdepartment_id', $type->default_subdepartment_id ?? ''),
+                        ])
                         <div class="col-md-12 form-group">
                             <label>Description</label>
                             <textarea class="form-control" name="description" rows="2" placeholder="Brief description of this type...">{{ old('description', $type->description ?? '') }}</textarea>
@@ -98,6 +178,33 @@
 @section('moar_scripts')
 <script nonce="{{ csrf_token() }}">
     $(document).ready(function() {
+        function syncHierarchyChild(parent, clearInvalidSelection) {
+            var child = document.querySelector(parent.dataset.childSelect);
+            if (!child) {
+                return;
+            }
+
+            child.disabled = !parent.value;
+            Array.from(child.options).forEach(function(option) {
+                if (!option.dataset.parentId) {
+                    return;
+                }
+                option.hidden = !parent.value || option.dataset.parentId !== parent.value;
+            });
+
+            var selectedOption = child.options[child.selectedIndex];
+            if (clearInvalidSelection && selectedOption && selectedOption.dataset.parentId !== parent.value) {
+                child.value = '';
+            }
+        }
+
+        document.querySelectorAll('.cmdb-hierarchy-parent').forEach(function(parent) {
+            parent.addEventListener('change', function() {
+                syncHierarchyChild(parent, true);
+            });
+            syncHierarchyChild(parent, false);
+        });
+
         // Toggle removal button visibility logic
         function updateRemoveButtons() {
             var rowCount = $('.field-row').length;
@@ -106,6 +213,90 @@
             } else {
                 $('.remove-field-btn').hide();
             }
+        }
+
+        var iconDropdown = document.getElementById('cmdb-icon-dropdown');
+        if (iconDropdown) {
+            var iconTrigger = document.getElementById('cmdb-icon-trigger');
+            var iconMenu = document.getElementById('cmdb-icon-options');
+            var iconValue = document.getElementById('cmdb-icon-value');
+            var selectedIconPreview = document.getElementById('cmdb-icon-selected-preview');
+            var selectedIconName = document.getElementById('cmdb-icon-selected-name');
+
+            function closeIconMenu(restoreFocus) {
+                iconTrigger.setAttribute('aria-expanded', 'false');
+                iconMenu.setAttribute('aria-hidden', 'true');
+                iconMenu.classList.remove('is-open');
+                if (restoreFocus) {
+                    iconTrigger.focus();
+                }
+            }
+
+            function openIconMenu(focusSelected) {
+                iconTrigger.setAttribute('aria-expanded', 'true');
+                iconMenu.setAttribute('aria-hidden', 'false');
+                iconMenu.classList.add('is-open');
+                if (focusSelected) {
+                    var selectedOption = iconMenu.querySelector('[aria-selected="true"]');
+                    if (selectedOption) {
+                        selectedOption.focus();
+                    }
+                }
+            }
+
+            iconTrigger.addEventListener('click', function() {
+                if (iconTrigger.getAttribute('aria-expanded') === 'true') {
+                    closeIconMenu(false);
+                } else {
+                    openIconMenu(false);
+                }
+            });
+
+            iconTrigger.addEventListener('keydown', function(event) {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    openIconMenu(true);
+                }
+            });
+
+            iconMenu.addEventListener('click', function(event) {
+                var option = event.target.closest('.cmdb-icon-option');
+                if (!option) {
+                    return;
+                }
+
+                iconValue.value = option.dataset.icon;
+                selectedIconPreview.className = 'cmdb-icon-trigger-preview ' + option.dataset.icon;
+                selectedIconName.textContent = option.dataset.label;
+                iconMenu.querySelectorAll('.cmdb-icon-option').forEach(function(item) {
+                    item.setAttribute('aria-selected', item === option ? 'true' : 'false');
+                });
+                closeIconMenu(true);
+            });
+
+            iconMenu.addEventListener('keydown', function(event) {
+                var options = Array.from(iconMenu.querySelectorAll('.cmdb-icon-option'));
+                var activeIndex = options.indexOf(document.activeElement);
+                var nextIndex = activeIndex;
+
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeIconMenu(true);
+                } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    nextIndex = (activeIndex + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length;
+                    options[nextIndex].focus();
+                } else if (event.key === 'Home' || event.key === 'End') {
+                    event.preventDefault();
+                    options[event.key === 'Home' ? 0 : options.length - 1].focus();
+                }
+            });
+
+            document.addEventListener('click', function(event) {
+                if (!iconDropdown.contains(event.target)) {
+                    closeIconMenu(false);
+                }
+            });
         }
 
         // Add new field row

@@ -7,6 +7,8 @@
     $sectionPermission = $main_section_permission[0];
     if ((str_slug($main_section)) == 'reports') {
         $section_name = 'reports.view';
+    } elseif (count($main_section_permission) === 1) {
+        $section_name = $sectionPermission['permission'];
     } else {
         $section_name =  str_slug($main_section);
     }

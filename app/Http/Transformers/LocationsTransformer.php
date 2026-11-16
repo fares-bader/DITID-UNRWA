@@ -38,6 +38,7 @@ class LocationsTransformer
             $array = [
                 'id' => (int) $location->id,
                 'name' => e($location->name),
+                'is_warehouse' => $location->is_warehouse ? trans('general.yes') : trans('general.no'),
                 'image' => ($location->image) ? Storage::disk('public')->url('locations/'.e($location->image)) : null,
                 'qr_code_url' => route('qr_code/common', ['object_type' => 'locations', 'id' => $location->id]),
                 'address' => ($location->address) ? e($location->address) : null,

@@ -40,7 +40,7 @@ class CustomComponentReportController extends Controller
 
     public function run(CustomComponentReportRequest $request)
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.export');
 
         ini_set('max_execution_time', env('REPORT_TIME_LIMIT', 12000)); // 12000 seconds = 200 minutes
 

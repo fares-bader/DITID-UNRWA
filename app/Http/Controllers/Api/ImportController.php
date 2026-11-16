@@ -6,6 +6,7 @@ use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ItemImportRequest;
 use App\Http\Transformers\ImportsTransformer;
+use App\Importer\ImportTypePermissions;
 use App\Models\Import;
 use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,10 @@ class ImportController extends Controller
         if (! auth()->user()->isSuperUser()) {
             $query->where('created_by', auth()->id());
         }
+        $query->where(function ($query) {
+            $query->whereNull('import_type')
+                ->orWhereIn('import_type', ImportTypePermissions::allowedTypes(auth()->user()));
+        });
 
         return (new ImportsTransformer)->transformImports($query->get());
     }
@@ -396,6 +401,15 @@ class ImportController extends Controller
                     $model_perms = 'App\Models\Category';
                     $redirectTo = 'categories.index';
                     break;
+                case 'department':
+                    $model_perms = 'App\Models\Department';
+                    $redirectTo = 'departments.index';
+                    break;
+                case 'customField':
+                case 'fieldset':
+                    $model_perms = 'App\Models\CustomField';
+                    $redirectTo = 'fields.index';
+                    break;
             }
 
             $tally = $request->getTally();
@@ -453,6 +467,13 @@ class ImportController extends Controller
         if ($import = Import::find($import_id)) {
 
             if ((auth()->user()->id != $import->created_by) && (! auth()->user()->isSuperUser())) {
+                return response()->json(Helper::formatStandardApiResponse('warning', null, trans('admin/hardware/message.import.file_not_deleted_warning')));
+            }
+
+            $gate = $import->import_type !== null
+                ? ImportTypePermissions::gateFor((string) $import->import_type)
+                : null;
+            if ($import->import_type !== null && ($gate === null || ! auth()->user()->can($gate))) {
                 return response()->json(Helper::formatStandardApiResponse('warning', null, trans('admin/hardware/message.import.file_not_deleted_warning')));
             }
 

@@ -106,7 +106,7 @@ class ReportsController extends Controller
      */
     public function exportAccessoryReport(): StreamedResponse
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.export');
 
         $response = new StreamedResponse(function () {
             $handle = fopen('php://output', 'w');
@@ -174,7 +174,7 @@ class ReportsController extends Controller
      */
     public function exportDeprecationReport(): StreamedResponse
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.export');
 
         $response = new StreamedResponse(function () {
             $handle = fopen('php://output', 'w');
@@ -271,7 +271,7 @@ class ReportsController extends Controller
      */
     public function getActivityReport(): View
     {
-        $this->authorize('reports.view');
+        $this->authorize('activity.view');
 
         return view('reports/activity');
     }
@@ -286,7 +286,7 @@ class ReportsController extends Controller
     public function postActivityReport(Request $request): StreamedResponse
     {
         ini_set('max_execution_time', 12000);
-        $this->authorize('reports.view');
+        $this->authorize('activity.view');
 
         $this->disableDebugbar();
 
@@ -412,7 +412,7 @@ class ReportsController extends Controller
      */
     public function exportLicenseReport(): StreamedResponse
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.export');
 
         $response = new StreamedResponse(function () {
             $handle = fopen('php://output', 'w');
@@ -502,7 +502,7 @@ class ReportsController extends Controller
     public function postCustom(CustomAssetReportRequest $request): StreamedResponse
     {
         ini_set('max_execution_time', env('REPORT_TIME_LIMIT', 12000)); // 12000 seconds = 200 minutes
-        $this->authorize('reports.view');
+        $this->authorize('reports.export');
 
         $this->disableDebugbar();
 
@@ -1234,7 +1234,7 @@ class ReportsController extends Controller
      */
     public function exportMaintenancesReport(): StreamedResponse
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.export');
 
         $response = new StreamedResponse(function () {
             $handle = fopen('php://output', 'w');
@@ -1364,7 +1364,7 @@ class ReportsController extends Controller
      */
     public function sentAssetAcceptanceReminder(Request $request): RedirectResponse
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.acceptance.manage');
         $id = $request->input('acceptance_id');
         $query = CheckoutAcceptance::query()
             ->with([
@@ -1478,7 +1478,7 @@ class ReportsController extends Controller
      */
     public function deleteAssetAcceptance($acceptanceId = null): RedirectResponse
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.acceptance.manage');
 
         $acceptance = CheckoutAcceptance::pending()
             ->with(['checkoutable' => function (MorphTo $morphTo) {
@@ -1511,7 +1511,7 @@ class ReportsController extends Controller
      */
     public function postAssetAcceptanceReport($deleted = false): Response
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.export');
         $showDeleted = request('deleted') === 'deleted';
 
         /**

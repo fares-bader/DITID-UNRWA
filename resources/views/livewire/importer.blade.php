@@ -502,6 +502,20 @@
                                         </h2>
                                     </div>
 
+                                    @if (in_array($typeOfImport, ['category', 'department', 'location'], true))
+                                        <div class="col-md-12">
+                                            <div class="callout callout-info" role="note">
+                                                {{ trans('general.importer.parent_import_help') }}
+                                            </div>
+                                        </div>
+                                    @elseif (in_array($typeOfImport, ['customField', 'fieldset'], true))
+                                        <div class="col-md-12">
+                                            <div class="callout callout-info" role="note">
+                                                {{ trans('general.importer.custom_fields_import_help') }}
+                                            </div>
+                                        </div>
+                                    @endif
+
                                     @php
                                         $requiredKeys = $this->requiredForType($typeOfImport);
                                     @endphp
@@ -1051,11 +1065,18 @@
                     var mappings = JSON.parse(mappings_raw);
                     var file_id = $wire.$get('activeFileId');
                     var totalRows = $wire.$get('activeFileRowCount') || 0;
+                    var importType = $wire.$get('typeOfImport');
+                    // Hierarchical rows need one shared parent-key index and
+                    // must be committed in dependency order. Keep these
+                    // catalog imports in one request; ordinary inventory
+                    // imports retain the regular bounded slices.
+                    var dependencyOrderedImport = ['category', 'department', 'location'].indexOf(importType) !== -1;
+                    var sliceSize = dependencyOrderedImport ? Math.max(totalRows, 1) : SLICE_SIZE;
 
                     // No rows at all? Nothing to slice, but still hit the
                     // endpoint once so the server-side flash / redirect
                     // logic fires and the user gets consistent feedback.
-                    var totalSlices = Math.max(1, Math.ceil(totalRows / SLICE_SIZE));
+                    var totalSlices = Math.max(1, Math.ceil(totalRows / sliceSize));
 
                     // Aggregated across every slice so a partial-success
                     // failure at slice K doesn't blow away errors from
@@ -1081,7 +1102,7 @@
                     }
 
                     function processSlice(sliceIndex) {
-                        var offset = sliceIndex * SLICE_SIZE;
+                        var offset = sliceIndex * sliceSize;
                         var isLastSlice = (sliceIndex === totalSlices - 1);
                         var payload = {
                             'import-update': !!$wire.$get('update'),
@@ -1098,7 +1119,7 @@
                             'match_firstname': !!$wire.$get('match_firstname'),
                             'column-mappings': mappings,
                             'offset': offset,
-                            'limit': SLICE_SIZE,
+                            'limit': sliceSize,
                         };
 
                         var pctBefore = Math.floor((sliceIndex / totalSlices) * 100);
@@ -1119,7 +1140,7 @@
                             $wire.$set('progress_message',
                                 '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> ' +
                                 'Processing rows ' + (offset + 1) + ' – ' +
-                                Math.min(offset + SLICE_SIZE, totalRows) + ' of ' + totalRows + '…',
+                                Math.min(offset + sliceSize, totalRows) + ' of ' + totalRows + '…',
                             );
                         }
 

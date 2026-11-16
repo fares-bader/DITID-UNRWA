@@ -265,13 +265,20 @@ Route::get('ht/{any?}',
     ->where('any', '.*')
     ->name('ht/assetTag');
 
-    Route::get('hardware/load-note/{logId}', [AssetCheckoutController::class, 'printLoadNote'])->name('hardware.loadnote');
-Route::get('hardware/checkin-receipt/{logId}', [AssetCheckoutController::class, 'printCheckinReceipt'])->name('hardware.checkin_receipt');
+Route::get('hardware/load-note/{logId}', [AssetCheckoutController::class, 'printLoadNote'])
+    ->middleware(['auth', 'can:load_notes.print'])
+    ->name('hardware.loadnote');
+Route::get('hardware/{assetId}/load-note/latest', [AssetCheckoutController::class, 'printLatestLoadNote'])
+    ->middleware(['auth', 'can:load_notes.print'])
+    ->name('hardware.loadnote.latest');
+Route::get('hardware/checkin-receipt/{logId}', [AssetCheckoutController::class, 'printCheckinReceipt'])
+    ->middleware(['auth', 'can:checkin_receipts.print'])
+    ->name('hardware.checkin_receipt');
 Route::get('hardware/maintenances/{maintenanceId}/gate-pass', [\App\Http\Controllers\MaintenancesController::class, 'printGatePass'])->name('maintenances.gatepass');
 // ====== UNRWA: Document Center (SharePoint Files) ======
 Route::group(['prefix' => 'document-center', 'middleware' => ['auth', 'can:document_center.view']], function () {
     Route::get('/', [\App\Http\Controllers\LoadNotesController::class, 'index'])->name('document.center');
-    Route::post('load-note/combined', [\App\Http\Controllers\LoadNotesController::class, 'printCombinedLoadNote'])->name('document.center.load-note.combined');
-    Route::post('upload-signed', [\App\Http\Controllers\LoadNotesController::class, 'uploadSignedNote'])->name('document.center.upload-signed');
-    Route::get('signed/{id}', [\App\Http\Controllers\LoadNotesController::class, 'downloadSignedNote'])->name('document.center.download-signed');
+    Route::post('load-note/combined', [\App\Http\Controllers\LoadNotesController::class, 'printCombinedLoadNote'])->middleware('can:document_center.print')->name('document.center.load-note.combined');
+    Route::post('upload-signed', [\App\Http\Controllers\LoadNotesController::class, 'uploadSignedNote'])->middleware('can:document_center.upload_signed')->name('document.center.upload-signed');
+    Route::get('signed/{id}', [\App\Http\Controllers\LoadNotesController::class, 'downloadSignedNote'])->middleware('can:document_center.download_signed')->name('document.center.download-signed');
 });

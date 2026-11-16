@@ -28,11 +28,7 @@ class LicensePolicy extends CheckoutablePermissionsPolicy
      */
     public function viewKeys(User $user, ?License $license = null)
     {
-        if ($user->hasAccess('licenses.keys') || $user->hasAccess('licenses.create') || $user->hasAccess('licenses.edit')) {
-            return true;
-        }
-
-        return false;
+        return $user->hasAccess('licenses.keys');
     }
 
     /**

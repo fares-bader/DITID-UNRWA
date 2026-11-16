@@ -36,6 +36,23 @@ class ImportCategoriesTest extends ImportDataTestCase implements TestsPermission
     }
 
     #[Test]
+    public function granular_import_permission_allows_only_the_selected_import_type(): void
+    {
+        $user = User::factory()->create([
+            'permissions' => json_encode(['imports.categories' => '1']),
+        ]);
+        $importFileBuilder = ImportFileBuilder::new();
+        $import = Import::factory()->categories()->create([
+            'file_path' => $importFileBuilder->saveToImportsDirectory(),
+            'created_by' => $user->id,
+        ]);
+
+        $this->actingAsForApi($user);
+        $this->importFileResponse(['import' => $import->id])->assertOk();
+        $this->importFileResponse(['import' => $import->id, 'import-type' => 'asset'])->assertForbidden();
+    }
+
+    #[Test]
     public function import_category(): void
     {
         $importFileBuilder = ImportFileBuilder::new();

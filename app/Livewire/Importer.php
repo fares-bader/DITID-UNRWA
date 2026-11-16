@@ -10,12 +10,15 @@ use App\Models\Category;
 use App\Models\Component as ComponentModel;
 use App\Models\Consumable;
 use App\Models\CustomField;
+use App\Models\CustomFieldset;
+use App\Models\Department;
 use App\Models\Import;
 use App\Models\License;
 use App\Models\Location;
 use App\Models\Manufacturer;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Importer\ImportTypePermissions;
 use Illuminate\Support\Facades\Storage;
 use League\Csv\Reader;
 use Livewire\Attributes\Computed;
@@ -132,6 +135,12 @@ class Importer extends Component
 
     public $categories_fields;
 
+    public $departments_fields;
+
+    public $customfields_fields;
+
+    public $fieldsets_fields;
+
     public $assethistory_fields;
 
     public $aliases_fields;
@@ -179,6 +188,9 @@ class Importer extends Component
         'supplier' => [Supplier::class, ['name' => 'name']],
         'manufacturer' => [Manufacturer::class, ['name' => 'name']],
         'category' => [Category::class, ['name' => 'name']],
+        'department' => [Department::class, ['name' => 'name']],
+        'customField' => [CustomField::class, ['name' => 'name', 'element' => 'element']],
+        'fieldset' => [CustomFieldset::class, ['name' => 'name']],
     ];
 
     public $match_username = false;
@@ -261,6 +273,15 @@ class Importer extends Component
             case 'category':
                 $results = $this->categories_fields;
                 break;
+            case 'department':
+                $results = $this->departments_fields;
+                break;
+            case 'customField':
+                $results = $this->customfields_fields;
+                break;
+            case 'fieldset':
+                $results = $this->fieldsets_fields;
+                break;
             case 'assetHistory':
                 $results = $this->assethistory_fields;
                 break;
@@ -282,6 +303,14 @@ class Importer extends Component
 
     public function updatingTypeOfImport($type)
     {
+        $gate = ImportTypePermissions::gateFor((string) $type);
+        if ($gate === null || ! auth()->user()->can($gate)) {
+            $this->typeOfImport = null;
+            $this->statusType = 'error';
+            $this->statusText = trans('general.importer.type_not_allowed');
+
+            return;
+        }
 
         // go through each header, find a matching field to try and map it to.
         foreach ($this->headerRow as $i => $header) {
@@ -360,7 +389,15 @@ class Importer extends Component
             'supplier' => trans('general.suppliers'),
             'manufacturer' => trans('general.manufacturers'),
             'category' => trans('general.categories'),
+            'department' => trans('general.departments'),
+            'customField' => trans('admin/custom_fields/general.custom_fields'),
+            'fieldset' => trans('admin/custom_fields/general.fieldsets'),
         ];
+        $this->importTypes = array_filter($this->importTypes, function ($label, $type): bool {
+            $gate = ImportTypePermissions::gateFor($type);
+
+            return $gate !== null && auth()->user()->can($gate);
+        }, ARRAY_FILTER_USE_BOTH);
 
         /**
          * These are the item-type specific columns
@@ -547,6 +584,9 @@ class Importer extends Component
             'manager_username' => trans('general.importer.manager_username'),
             'notes' => trans('general.notes'),
             'parent_location' => trans('admin/locations/table.parent'),
+            'import_key' => trans('general.importer.import_key'),
+            'parent_import_key' => trans('general.importer.parent_import_key'),
+            'is_warehouse' => trans('general.warehouse_location_toggle'),
             'state' => trans('general.state'),
             'zip' => trans('general.zip'),
             'tag_color' => trans('general.tag_color'),
@@ -593,6 +633,56 @@ class Importer extends Component
             'checkin_email' => trans('admin/categories/general.import_checkin_email'),
             'alert_on_response' => trans('admin/categories/general.import_alert_on_response'),
             'tag_color' => trans('general.tag_color'),
+            'parent_category' => trans('general.importer.parent_category'),
+            'import_key' => trans('general.importer.import_key'),
+            'parent_import_key' => trans('general.importer.parent_import_key'),
+        ];
+
+        $this->departments_fields = [
+            'id' => trans('general.id'),
+            'name' => trans('general.name'),
+            'phone' => trans('general.phone'),
+            'fax' => trans('general.fax'),
+            'company' => trans('general.company'),
+            'location' => trans('general.location'),
+            'manager' => trans('general.importer.manager_full_name'),
+            'manager_username' => trans('general.importer.manager_username'),
+            'parent_department' => trans('general.importer.parent_department'),
+            'import_key' => trans('general.importer.import_key'),
+            'parent_import_key' => trans('general.importer.parent_import_key'),
+            'notes' => trans('general.notes'),
+            'tag_color' => trans('general.tag_color'),
+        ];
+
+        $this->customfields_fields = [
+            'id' => trans('general.id'),
+            'name' => trans('general.name'),
+            'element' => trans('general.importer.custom_field_element'),
+            'format' => trans('general.importer.custom_field_format'),
+            'custom_format' => trans('general.importer.custom_field_custom_format'),
+            'field_values' => trans('general.importer.custom_field_values'),
+            'help_text' => trans('general.importer.custom_field_help_text'),
+            'field_encrypted' => trans('general.importer.custom_field_encrypted'),
+            'is_unique' => trans('general.importer.custom_field_unique'),
+            'display_in_user_view' => trans('general.importer.custom_field_display_in_user_view'),
+            'show_in_listview' => trans('general.importer.custom_field_show_in_list'),
+            'show_in_email' => trans('general.importer.custom_field_show_in_email'),
+            'display_checkout' => trans('general.importer.custom_field_display_checkout'),
+            'display_checkin' => trans('general.importer.custom_field_display_checkin'),
+            'display_audit' => trans('general.importer.custom_field_display_audit'),
+            'show_in_requestable_list' => trans('general.importer.custom_field_show_in_requests'),
+            'auto_add_to_fieldsets' => trans('general.importer.custom_field_auto_add'),
+            'fieldset' => trans('admin/models/general.fieldset'),
+            'fieldset_required' => trans('general.importer.fieldset_required'),
+            'fieldset_order' => trans('general.importer.fieldset_order'),
+        ];
+
+        $this->fieldsets_fields = [
+            'id' => trans('general.id'),
+            'name' => trans('general.name'),
+            'fields' => trans('general.importer.fieldset_fields'),
+            'required_fields' => trans('general.importer.fieldset_required_fields'),
+            'field_order' => trans('general.importer.field_order'),
         ];
 
         $this->assetmodels_fields = [
@@ -787,6 +877,22 @@ class Importer extends Component
                 'Parent',
                 'Parent Location',
             ],
+            'parent_category' => [
+                'Parent Category',
+                'Parent Category Name',
+            ],
+            'parent_department' => [
+                'Parent Department',
+                'Parent Department Name',
+            ],
+            'import_key' => [
+                'Import Key',
+                'External Key',
+            ],
+            'parent_import_key' => [
+                'Parent Import Key',
+                'Parent External Key',
+            ],
             'manager' => [
                 'Managed By',
                 'Manager Name',
@@ -914,6 +1020,14 @@ class Importer extends Component
      */
     public function startProcessing(bool $withBackup = false): void
     {
+        $gate = ImportTypePermissions::gateFor((string) $this->typeOfImport);
+        if ($gate === null || ! auth()->user()->can($gate)) {
+            $this->message = trans('general.importer.type_not_allowed');
+            $this->message_type = 'danger';
+
+            return;
+        }
+
         // Demo mode: uploads are blocked at Api\ImportController::store,
         // but a demo superadmin should still be able to run the seeded
         // sample imports so the end-to-end flow is exercisable in the
@@ -970,6 +1084,14 @@ class Importer extends Component
      */
     public function nextStep(): void
     {
+        $gate = $this->typeOfImport ? ImportTypePermissions::gateFor((string) $this->typeOfImport) : null;
+        if ($this->typeOfImport !== null && ($gate === null || ! auth()->user()->can($gate))) {
+            $this->statusType = 'error';
+            $this->statusText = trans('general.importer.type_not_allowed');
+
+            return;
+        }
+
         if ($this->wizardStep === 1) {
             if (empty($this->typeOfImport)) {
                 $this->statusType = 'error';
@@ -1199,7 +1321,7 @@ class Importer extends Component
             return;
         }
 
-        if ((auth()->user()->id != $import->created_by) && (! auth()->user()->isSuperUser())) {
+        if (! $this->canDeleteFile($import)) {
             $this->message = trans('general.generic_model_not_found', ['model' => trans('general.import')]);
             $this->message_type = 'danger';
 
@@ -1334,6 +1456,10 @@ class Importer extends Component
         // Api\ImportController::index.
         return Import::query()
             ->when(! auth()->user()->isSuperUser(), fn ($q) => $q->where('created_by', auth()->id()))
+            ->where(function ($q) {
+                $q->whereNull('import_type')
+                    ->orWhereIn('import_type', ImportTypePermissions::allowedTypes(auth()->user()));
+            })
             ->orderBy('id', 'desc')
             ->paginate($this->perPage);
     }
@@ -1346,6 +1472,10 @@ class Importer extends Component
         // branch fires and no header/preview state gets populated.
         return Import::query()
             ->when(! auth()->user()->isSuperUser(), fn ($q) => $q->where('created_by', auth()->id()))
+            ->where(function ($q) {
+                $q->whereNull('import_type')
+                    ->orWhereIn('import_type', ImportTypePermissions::allowedTypes(auth()->user()));
+            })
             ->find($this->activeFileId);
     }
 
@@ -1361,7 +1491,12 @@ class Importer extends Component
 
     public function canDeleteFile(Import $import): bool
     {
-        return auth()->user()->id === $import->created_by || auth()->user()->isSuperUser();
+        $gate = $import->import_type !== null
+            ? ImportTypePermissions::gateFor((string) $import->import_type)
+            : null;
+
+        return ($import->import_type === null || ($gate !== null && auth()->user()->can($gate)))
+            && (auth()->user()->id === $import->created_by || auth()->user()->isSuperUser());
     }
 
     /**

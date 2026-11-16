@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\Log;
  *
  * Class CategoryImporter
  */
-class CategoryImporter extends ItemImporter
+class CategoryImporter extends ParentChildImporter
 {
+    protected string $parentNameColumn = 'parent_category';
+
     protected $categories;
 
     public function __construct($filename)
@@ -30,6 +32,13 @@ class CategoryImporter extends ItemImporter
         // suppressed via the sanitizeItemForStoring override below.
         $this->item = [];
 
+        if ($this->hasDuplicateImportKey($row)) {
+            $this->setItemFromCsvIfPresent($row, 'name');
+            $this->failHierarchyRow(new Category, 'import_key', trans('general.importer.duplicate_import_key'));
+
+            return;
+        }
+
         $this->setItemFromCsvIfPresent($row, 'name');
         $this->setItemFromCsvIfPresent($row, 'notes');
         $this->setItemFromCsvIfPresent($row, 'eula_text');
@@ -43,6 +52,54 @@ class CategoryImporter extends ItemImporter
             $this->item['category_type'] = ($raw !== '') ? strtolower($raw) : null;
         }
 
+        if ($this->csvRowHas($row, 'parent_category') || $this->csvRowHas($row, 'parent_import_key')) {
+            $parentImportKey = trim((string) $this->findCsvMatch($row, 'parent_import_key', ''));
+            $parentName = $this->parentNameForRow($row, 'parent_category');
+            if ($parentImportKey !== '' && empty($parentName)) {
+                $this->failHierarchyRow(new Category, 'parent_id', trans('general.importer.parent_key_not_found', ['key' => $parentImportKey]));
+
+                return;
+            }
+
+            if ($parentName !== null) {
+                $parentId = $this->parentIdFromImportKey($row, 'category');
+                $parent = $parentId
+                    ? Category::find($parentId)
+                    : Category::where('name', $parentName)
+                        ->where('category_type', $this->item['category_type'] ?? null)
+                        ->first();
+
+                if (! $parent) {
+                    $this->failHierarchyRow(new Category, 'parent_id', trans('general.importer.parent_not_found', ['parent' => $parentName]));
+
+                    return;
+                }
+
+                $currentCategory = null;
+                if ($this->updating) {
+                    $currentId = trim((string) $this->findCsvMatch($row, 'id', ''));
+                    $currentCategory = $currentId !== ''
+                        ? Category::find($currentId)
+                        : Category::where('name', $this->item['name'] ?? '')
+                            ->where('category_type', $this->item['category_type'] ?? null)
+                            ->first();
+                }
+                $ancestor = $parent;
+                while ($currentCategory && $ancestor) {
+                    if ($ancestor->id === $currentCategory->id) {
+                        $this->failHierarchyRow(new Category, 'parent_id', trans('general.importer.parent_cycle'));
+
+                        return;
+                    }
+                    $ancestor = $ancestor->parent;
+                }
+
+                $this->item['parent_id'] = $parent->id;
+            } else {
+                $this->item['parent_id'] = null;
+            }
+        }
+
         // Boolean flags. Present-empty maps to 0; present-with-value uses
         // fetchHumanBoolean; absent leaves the DB value alone on update.
         foreach (['use_default_eula', 'require_acceptance', 'checkin_email', 'alert_on_response'] as $flag) {
@@ -52,7 +109,11 @@ class CategoryImporter extends ItemImporter
             }
         }
 
-        $this->createCategoryIfNotExists($row);
+        $category = $this->createCategoryIfNotExists($row);
+        $key = trim((string) $this->findCsvMatch($row, 'import_key', ''));
+        if ($category instanceof Category && $key !== '') {
+            $this->importRowsByKey[$key]['_category_id'] = (string) $category->id;
+        }
     }
 
     /**
@@ -80,7 +141,9 @@ class CategoryImporter extends ItemImporter
         $editingCategory = false;
         $name = trim($this->item['name'] ?? '');
 
-        $category = Category::where('name', '=', $name)->first();
+        $category = Category::where('name', '=', $name)
+            ->where('category_type', $this->item['category_type'] ?? null)
+            ->first();
 
         if ($this->findCsvMatch($row, 'id') != '') {
             // Override category if an ID was given
@@ -134,4 +197,5 @@ class CategoryImporter extends ItemImporter
         }
 
     }
+
 }

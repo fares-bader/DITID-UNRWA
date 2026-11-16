@@ -7,8 +7,9 @@
 @stop
 
 @section('header_right')
-<a href="{{ route('reports/export/assets') }}" class="btn btn-default"><i class="fas fa-download icon-white" aria-hidden="true"></i>
+@can('reports.export')<a href="{{ route('reports/export/assets') }}" class="btn btn-default"><i class="fas fa-download icon-white" aria-hidden="true"></i>
 {{ trans('admin/hardware/table.dl_csv') }}</a>
+@endcan
 @stop
 
 {{-- Page content --}}
@@ -30,6 +31,7 @@
                     class="table table-striped snipe-table"
                     data-advanced-search="false"
                     id="table"
+                    data-show-export="{{ auth()->user()->can('reports.export') ? 'true' : 'false' }}"
                     data-url="{{route('api.assets.index', array(''=>e($requestStatus),'order_number'=>e($requestOrderNumber), 'status_id'=>e($requestStatusId), 'report'=>'true'))}}"
                     data-cookie="true"
                     data-cookie-id-table="{{ e($requestStatus) }}assetTable-{{ config('version.hash_version') }}">

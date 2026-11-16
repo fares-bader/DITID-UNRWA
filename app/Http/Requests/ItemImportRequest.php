@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Import;
+use App\Importer\ImportTypePermissions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Log;
 
@@ -15,7 +16,9 @@ class ItemImportRequest extends FormRequest
      */
     public function authorize()
     {
-        return true;
+        $gate = ImportTypePermissions::gateFor((string) $this->input('import-type'));
+
+        return $gate !== null && ($this->user()?->can($gate) ?? false);
     }
 
     /**
@@ -37,8 +40,24 @@ class ItemImportRequest extends FormRequest
 
         $filename = config('app.private_uploads').'/imports/'.$import->file_path;
         $import->import_type = $this->input('import-type');
-        $class = ucfirst($import->import_type);
-        $classString = "App\\Importer\\{$class}Importer";
+        $classString = match ($import->import_type) {
+            'accessory' => \App\Importer\AccessoryImporter::class,
+            'asset' => \App\Importer\AssetImporter::class,
+            'assetHistory' => \App\Importer\AssetHistoryImporter::class,
+            'assetModel' => \App\Importer\AssetModelImporter::class,
+            'component' => \App\Importer\ComponentImporter::class,
+            'consumable' => \App\Importer\ConsumableImporter::class,
+            'license' => \App\Importer\LicenseImporter::class,
+            'location' => \App\Importer\LocationImporter::class,
+            'user' => \App\Importer\UserImporter::class,
+            'supplier' => \App\Importer\SupplierImporter::class,
+            'manufacturer' => \App\Importer\ManufacturerImporter::class,
+            'category' => \App\Importer\CategoryImporter::class,
+            'department' => \App\Importer\DepartmentImporter::class,
+            'customField' => \App\Importer\CustomFieldImporter::class,
+            'fieldset' => \App\Importer\FieldsetImporter::class,
+            default => abort(422, 'Unsupported import type.'),
+        };
         $importer = new $classString($filename);
         $import->field_map = request('column-mappings');
         $import->created_by = $import->created_by ?? auth()->id();

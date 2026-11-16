@@ -330,6 +330,13 @@ class AssetCheckoutController extends Controller
     public function printLoadNote($logId)
     {
         $log = \App\Models\Actionlog::with(['item', 'target', 'location'])->findOrFail($logId);
+        $this->authorize('load_notes.print');
+        abort_unless(
+            $log->action_type === 'checkout'
+                && $log->item_type === Asset::class
+                && $log->target_type === User::class,
+            404
+        );
 
         $batchId = DB::table('unrwa_asset_request_assets')
             ->where('checkout_action_log_id', $log->id)
@@ -364,6 +371,7 @@ class AssetCheckoutController extends Controller
 
     public function printLatestLoadNote($assetId)
     {
+        $this->authorize('load_notes.print');
         $log = \App\Models\Actionlog::with(['item', 'target', 'location'])
             ->where('item_id', $assetId)
             ->where('item_type', \App\Models\Asset::class)
@@ -397,6 +405,13 @@ class AssetCheckoutController extends Controller
     public function printCheckinReceipt($logId)
     {
         $log = \App\Models\Actionlog::with(['item.model', 'item.location', 'target'])->findOrFail($logId);
+        $this->authorize('checkin_receipts.print');
+        abort_unless(
+            $log->action_type === 'checkin from'
+                && $log->item_type === Asset::class
+                && $log->target_type === User::class,
+            404
+        );
         
         $allLogs = \App\Models\Actionlog::with(['item.model', 'item.location'])
             ->where('target_id', $log->target_id)

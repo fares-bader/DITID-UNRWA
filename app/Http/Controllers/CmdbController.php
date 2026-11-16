@@ -3,8 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\CmdbObjectType;
+use App\Models\CmdbObject;
+use App\Models\Department;
+use App\Models\Location;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CmdbController extends Controller
 {
@@ -18,11 +23,24 @@ class CmdbController extends Controller
         return view('cmdb.types.index', compact('types'));
     }
 
+    public function showType($id)
+    {
+        $type = CmdbObjectType::withCount('objects')->with([
+            'defaultLocation',
+            'defaultSublocation',
+            'defaultDepartment',
+            'defaultSubdepartment',
+        ])->findOrFail($id);
+        $typeObjects = $type->objects()->with('type')->orderBy('name')->paginate(10);
+
+        return view('cmdb.types.show', compact('type', 'typeObjects'));
+    }
+
     public function createType()
     {
         $user = Auth::user();
 
-        return view('cmdb.types.create');
+        return view('cmdb.types.create', $this->hierarchyOptions());
     }
 
     public function storeType(Request $request)
@@ -33,9 +51,16 @@ class CmdbController extends Controller
             'name'        => 'required|string|max:255|unique:cmdb_object_types',
             'icon'        => 'nullable|string|max:50',
             'description' => 'nullable|string',
+            'default_location_id' => 'nullable|integer|exists:locations,id',
+            'default_sublocation_id' => 'nullable|integer|exists:locations,id',
+            'default_department_id' => 'nullable|integer|exists:departments,id',
+            'default_subdepartment_id' => 'nullable|integer|exists:departments,id',
             'field_name'  => 'required|array',
             'field_type'  => 'required|array', 
         ]);
+
+        $this->validateHierarchy($request, 'default_location_id', 'default_sublocation_id', 'locations');
+        $this->validateHierarchy($request, 'default_department_id', 'default_subdepartment_id', 'departments');
 
         $schema = [];
         foreach ($request->field_name as $index => $fieldName) {
@@ -51,7 +76,11 @@ class CmdbController extends Controller
             'name'              => $request->name,
             'icon'              => $request->icon ?: 'fas fa-server',
             'description'       => $request->description,
-            'schema_definition' => $schema
+            'schema_definition' => $schema,
+            'default_location_id' => $request->input('default_location_id') ?: null,
+            'default_sublocation_id' => $request->input('default_sublocation_id') ?: null,
+            'default_department_id' => $request->input('default_department_id') ?: null,
+            'default_subdepartment_id' => $request->input('default_subdepartment_id') ?: null,
         ]);
 
         return redirect()->route('cmdb.types.index')->with('success', 'CMDB Object Type created successfully!');
@@ -61,7 +90,7 @@ public function editType($id)
         $user = Auth::user();
         $type = CmdbObjectType::findOrFail($id);
         
-        return view('cmdb.types.create', compact('type'));
+        return view('cmdb.types.create', array_merge($this->hierarchyOptions(), compact('type')));
     }
 
     public function updateType(Request $request, $id)
@@ -73,9 +102,16 @@ public function editType($id)
             'name'        => 'required|string|max:255|unique:cmdb_object_types,name,'.$type->id,
             'icon'        => 'nullable|string|max:50',
             'description' => 'nullable|string',
+            'default_location_id' => 'nullable|integer|exists:locations,id',
+            'default_sublocation_id' => 'nullable|integer|exists:locations,id',
+            'default_department_id' => 'nullable|integer|exists:departments,id',
+            'default_subdepartment_id' => 'nullable|integer|exists:departments,id',
             'field_name'  => 'nullable|array',
             'field_type'  => 'nullable|array', 
         ]);
+
+        $this->validateHierarchy($request, 'default_location_id', 'default_sublocation_id', 'locations');
+        $this->validateHierarchy($request, 'default_department_id', 'default_subdepartment_id', 'departments');
 
         $schema = [];
         if ($request->has('field_name')) {
@@ -93,7 +129,11 @@ public function editType($id)
             'name'              => $request->name,
             'icon'              => $request->icon ?: 'fas fa-server',
             'description'       => $request->description,
-            'schema_definition' => $schema
+            'schema_definition' => $schema,
+            'default_location_id' => $request->input('default_location_id') ?: null,
+            'default_sublocation_id' => $request->input('default_sublocation_id') ?: null,
+            'default_department_id' => $request->input('default_department_id') ?: null,
+            'default_subdepartment_id' => $request->input('default_subdepartment_id') ?: null,
         ]);
 
         return redirect()->route('cmdb.types.index')->with('success', 'CMDB Object Type updated successfully!');
@@ -117,7 +157,7 @@ public function editType($id)
         $user = Auth::user();
 
         // تم إضافة 'actionLogs.user' لجلب السجل التاريخي لكل عنصر بذكاء
-        $objects = \App\Models\CmdbObject::with(['type', 'creator', 'assets', 'relatedObjects', 'incomingRelations', 'files', 'actionLogs.user'])
+        $objects = \App\Models\CmdbObject::with(['type', 'creator', 'assets', 'relatedObjects', 'incomingRelations', 'files', 'actionLogs.user', 'location', 'sublocation', 'department', 'subdepartment'])
                                          ->orderBy('created_at', 'desc')->get();
         $assetsList = \App\Models\Asset::select('id', 'asset_tag', 'name')->orderBy('asset_tag', 'asc')->get();
         
@@ -126,13 +166,33 @@ public function editType($id)
         return view('cmdb.objects.index', compact('objects', 'assetsList', 'allObjectsList'));
     }
 
+    public function showObject($id)
+    {
+        $object = CmdbObject::with([
+            'type',
+            'creator',
+            'location',
+            'sublocation',
+            'department',
+            'subdepartment',
+            'assets.model',
+            'relatedObjects.type',
+            'incomingRelations.type',
+            'files.uploader',
+        ])->findOrFail($id);
+        $object->loadCount(['assets', 'relatedObjects', 'incomingRelations', 'files', 'actionLogs']);
+        $activityLogs = $object->actionLogs()->with('adminuser')->paginate(10);
+
+        return view('cmdb.objects.show', compact('object', 'activityLogs'));
+    }
+
     public function createObject()
     {
         $user = Auth::user();
 
-        $types = \App\Models\CmdbObjectType::all();
+        $types = CmdbObjectType::query()->orderBy('name')->get();
 
-        return view('cmdb.objects.create', compact('types'));
+        return view('cmdb.objects.create', array_merge(compact('types'), $this->hierarchyOptions()));
     }
 
     public function storeObject(Request $request)
@@ -143,21 +203,62 @@ public function editType($id)
             'name' => 'required|string|max:255',
             'type_id' => 'required|exists:cmdb_object_types,id',
             'dynamic_fields' => 'nullable|array',
+            'location_id' => 'nullable|integer|exists:locations,id',
+            'sublocation_id' => 'nullable|integer|exists:locations,id',
+            'department_id' => 'nullable|integer|exists:departments,id',
+            'subdepartment_id' => 'nullable|integer|exists:departments,id',
             'notes' => 'nullable|string'
         ]);
+
+        $this->validateHierarchy($request, 'location_id', 'sublocation_id', 'locations');
+        $this->validateHierarchy($request, 'department_id', 'subdepartment_id', 'departments');
 
         $object = \App\Models\CmdbObject::create([
             'name' => $request->name,
             'type_id' => $request->type_id,
             'attributes' => $request->dynamic_fields ?? [],
             'notes' => $request->notes,
-            'created_by' => $user->id
+            'created_by' => $user->id,
+            'location_id' => $request->input('location_id') ?: null,
+            'sublocation_id' => $request->input('sublocation_id') ?: null,
+            'department_id' => $request->input('department_id') ?: null,
+            'subdepartment_id' => $request->input('subdepartment_id') ?: null,
         ]);
 
         // توثيق إنشاء العنصر
         $this->logCmdbAction($object, 'create', 'Created new Configuration Item');
 
         return redirect()->route('cmdb.objects.index')->with('success', 'Configuration Item created successfully!');
+    }
+
+    /**
+     * @return array{locations: \Illuminate\Support\Collection, departments: \Illuminate\Support\Collection}
+     */
+    private function hierarchyOptions(): array
+    {
+        return [
+            'locations' => Location::query()->orderBy('name')->get(['id', 'name', 'parent_id']),
+            'departments' => Department::query()->orderBy('name')->get(['id', 'name', 'parent_id']),
+        ];
+    }
+
+    private function validateHierarchy(Request $request, string $parentField, string $childField, string $table): void
+    {
+        if (! $request->filled($childField)) {
+            return;
+        }
+
+        $isChildOfSelectedParent = $request->filled($parentField)
+            && DB::table($table)
+                ->where('id', $request->input($childField))
+                ->where('parent_id', $request->input($parentField))
+                ->exists();
+
+        if (! $isChildOfSelectedParent) {
+            throw ValidationException::withMessages([
+                $childField => trans('general.cmdb_subitem_parent_mismatch'),
+            ]);
+        }
     }
 
     public function linkAsset(Request $request)

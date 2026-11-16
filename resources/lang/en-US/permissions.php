@@ -28,10 +28,48 @@ return [
         'name' => 'CSV Import',
         'note' => 'This will allow users to import even if access to users, assets, etc is denied elsewhere.',
     ],
+    'import-permissions' => [
+        'name' => 'Import Permissions',
+        'note' => 'Controls which record types the user may import. The legacy CSV Import permission still grants access to all types.',
+    ],
+    'importsassets' => ['name' => 'Import Assets'],
+    'importsasset-history' => ['name' => 'Import Asset History'],
+    'importsasset-models' => ['name' => 'Import Asset Models'],
+    'importsaccessories' => ['name' => 'Import Accessories'],
+    'importscomponents' => ['name' => 'Import Components'],
+    'importsconsumables' => ['name' => 'Import Consumables'],
+    'importslicenses' => ['name' => 'Import Licenses'],
+    'importsusers' => ['name' => 'Import Users'],
+    'importslocations' => ['name' => 'Import Locations'],
+    'importssuppliers' => ['name' => 'Import Suppliers'],
+    'importsmanufacturers' => ['name' => 'Import Manufacturers'],
+    'importscategories' => ['name' => 'Import Categories'],
+    'importsdepartments' => ['name' => 'Import Departments'],
+    'importscustom-fields' => ['name' => 'Import Custom Fields'],
+    'importsfieldsets' => ['name' => 'Import Fieldsets'],
 
     'reports' => [
         'name' => 'Reports Access',
         'note' => 'Determines whether the user has access to the Reports section of the application.',
+    ],
+    'reportsview' => [
+        'name' => 'View Reports',
+    ],
+    'reportsexport' => [
+        'name' => 'Export Reports',
+        'note' => 'Requires View Reports. Allows exporting report data.',
+    ],
+    'reportstemplatesmanage' => [
+        'name' => 'Manage Report Templates',
+        'note' => 'Requires View Reports. Allows creating and managing your own report templates.',
+    ],
+    'reportsacceptancemanage' => [
+        'name' => 'Manage Asset Acceptance',
+        'note' => 'Requires View Reports. Allows sending reminders and deleting acceptance records.',
+    ],
+    'activityview' => [
+        'name' => 'View Activity Report',
+        'note' => 'Allows viewing and exporting the activity report.',
     ],
 
     'assets' => [
@@ -480,7 +518,7 @@ return [
 
     'unrwa-requests' => [
         'name' => 'UNRWA Requests',
-        'note' => 'Grants access to manage IT Equipment Requests submitted by users.',
+        'note' => 'Controls the request queue and self-service equipment requests.',
     ],
     'unrwa_requestsmanage' => [
         'name' => 'Manage Requests',
@@ -489,10 +527,81 @@ return [
 
     'document-center' => [
         'name' => 'Document Center',
-        'note' => 'Grants access to the Document Center section.',
+        'note' => 'Controls access to load notes and signed documents.',
     ],
     'document_centerview' => [
         'name' => 'View Document Center',
         'note' => 'Allows the user to access and view stored documents.',
+    ],
+    'document-centerview' => [
+        'name' => 'View Document Center',
+        'note' => 'Allows viewing document records and delivery history.',
+    ],
+    'document-centerprint' => [
+        'name' => 'Print Combined Load Notes',
+    ],
+    'document-centerupload-signed' => [
+        'name' => 'Upload Signed Documents',
+    ],
+    'document-centerdownload-signed' => [
+        'name' => 'Download Signed Documents',
+    ],
+    'unrwa-requestsview' => [
+        'name' => 'View All Requests',
+    ],
+    'unrwa-requestssubmit' => [
+        'name' => 'Submit Equipment Requests',
+        'note' => 'Allows users to submit requests and view their own request history.',
+    ],
+    'unrwa-requestsfulfill' => [
+        'name' => 'Fulfill Requests',
+        'note' => 'Requires Assets: Check Out to assign assets to requesters.',
+    ],
+    'unrwa-requestsedit' => [
+        'name' => 'Edit Requests',
+    ],
+    'unrwa-requestscancel' => [
+        'name' => 'Cancel or Reject Requests',
+    ],
+    'unrwa-requestsmanage' => [
+        'name' => 'Full Request Management (Legacy)',
+        'note' => 'Grants all request permissions. Clear this option to use the separate view, fulfill, edit, and cancel permissions.',
+    ],
+    'maintenance-types' => [
+        'name' => 'Maintenance Types',
+        'note' => 'Controls management of maintenance type definitions.',
+    ],
+    'maintenancesview' => [
+        'name' => 'View Maintenance Types',
+    ],
+    'maintenancescreate' => [
+        'name' => 'Create Maintenance Types',
+    ],
+    'maintenancesedit' => [
+        'name' => 'Edit Maintenance Types',
+    ],
+    'maintenancesdelete' => [
+        'name' => 'Delete Maintenance Types',
+    ],
+    'inventory-dashboard' => [
+        'name' => 'Inventory Dashboard',
+        'note' => 'Allows access to the inventory summary dashboard. Inventory details remain limited by each item type permission.',
+    ],
+    'inventory-dashboardview' => [
+        'name' => 'View Inventory Dashboard',
+    ],
+    'load-notes' => [
+        'name' => 'Load Notes',
+        'note' => 'Controls printing asset delivery notes.',
+    ],
+    'load-notesprint' => [
+        'name' => 'Print Load Notes',
+    ],
+    'check-in-receipts' => [
+        'name' => 'Check-in Receipts',
+        'note' => 'Controls printing asset check-in receipts.',
+    ],
+    'check-in-receiptsprint' => [
+        'name' => 'Print Check-in Receipts',
     ],
 ];

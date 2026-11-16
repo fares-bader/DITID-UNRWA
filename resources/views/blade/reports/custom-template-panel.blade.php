@@ -46,7 +46,7 @@
                 <x-form.error name="name"/>
             </div>
 
-            @if ($template->created_by == auth()->id())
+            @if ($template->created_by == auth()->id() && auth()->user()->can('reports.templates.manage'))
                 <label class="form-control">
                     <input
                         type="checkbox"
@@ -88,7 +88,7 @@
                 @endif
             </div>
 
-            @if ($template->created_by == auth()->id())
+            @if ($template->created_by == auth()->id() && auth()->user()->can('reports.templates.manage'))
                 @if (request()->routeIs('report-templates.show'))
                     <a
                         href="{{ route('report-templates.edit', $template) }}"
@@ -122,7 +122,7 @@
     </div>
 @endif
 
-@if (request()->routeIs(...$showFormRoutes))
+@if (request()->routeIs(...$showFormRoutes) && auth()->user()->can('reports.templates.manage'))
     <hr>
     <div class="form-group">
         {{-- data-report-save-template hooks the shared submit handler

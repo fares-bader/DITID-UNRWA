@@ -541,7 +541,9 @@
                                             <td>{{ $log->user ? $log->user->display_name : 'System' }}</td>
                                             <td>{{ $log->target ? $log->target->display_name : 'N/A' }}</td>
                                             <td>
-                                                <a href="{{ route('hardware.loadnote', $log->id) }}" target="_blank" class="btn btn-sm btn-info"><i class="fas fa-print"></i> Print Load Note</a>
+                                                @can('load_notes.print')
+                                                    <a href="{{ route('hardware.loadnote', $log->id) }}" target="_blank" class="btn btn-sm btn-info"><i class="fas fa-print"></i> Print Load Note</a>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty
@@ -573,7 +575,9 @@
                                             <td>{{ $log->user ? $log->user->display_name : 'System' }}</td>
                                             <td>{{ $log->target ? $log->target->display_name : 'N/A' }}</td>
                                             <td>
-                                                <a href="{{ url('/hardware/checkin-receipt/'.$log->id) }}" target="_blank" class="btn btn-sm btn-success"><i class="fas fa-print"></i> Print Receipt</a>
+                                                @can('checkin_receipts.print')
+                                                    <a href="{{ url('/hardware/checkin-receipt/'.$log->id) }}" target="_blank" class="btn btn-sm btn-success"><i class="fas fa-print"></i> Print Receipt</a>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty

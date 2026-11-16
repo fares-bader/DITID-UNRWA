@@ -32,7 +32,7 @@
                         @forelse($types as $type)
                             <tr>
                                 <td><i class="{{ $type->icon }} fa-2x text-primary"></i></td>
-                                <td style="font-weight: bold; font-size: 15px;">{{ $type->name }}</td>
+                                <td style="font-weight: bold; font-size: 15px;"><a href="{{ route('cmdb.types.show', $type->id) }}">{{ $type->name }} <i class="fas fa-external-link-alt text-muted" aria-hidden="true"></i></a></td>
                                 <td>{{ $type->description ?: 'N/A' }}</td>
                                 <td><span class="badge bg-green">{{ count($type->schema_definition ?? []) }} Fields</span></td>
                                 <td><span class="badge bg-blue">{{ $type->objects_count }} Objects</span></td>

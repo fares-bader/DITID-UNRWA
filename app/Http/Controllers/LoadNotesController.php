@@ -15,6 +15,7 @@ class LoadNotesController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->authorize('document_center.view');
         $filters = $request->validate([
             'target_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'document_type' => ['nullable', 'in:load_note,return_receipt'],
@@ -77,6 +78,7 @@ class LoadNotesController extends Controller
 
     public function printCombinedLoadNote(Request $request): View
     {
+        $this->authorize('document_center.print');
         $validated = $request->validate([
             'selection_mode' => ['required', 'in:selected,all'],
             'target_user_id' => ['required', 'integer'],
@@ -178,6 +180,7 @@ class LoadNotesController extends Controller
     
  public function uploadSignedNote(Request $request)
     {
+        $this->authorize('document_center.upload_signed');
         $request->validate([
             'log_id'      => 'required|exists:action_logs,id',
             'signed_file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240', // Max 10MB
@@ -185,6 +188,12 @@ class LoadNotesController extends Controller
 
         try {
             $log = \App\Models\Actionlog::findOrFail($request->log_id);
+            abort_unless(
+                in_array($log->action_type, ['checkout', 'checkin from'], true)
+                    && $log->item_type === Asset::class
+                    && $log->target_type === User::class,
+                404
+            );
             $file = $request->file('signed_file');
             $settings = \App\Models\Setting::getSettings(); // جلب الإعدادات
             
@@ -226,8 +235,15 @@ class LoadNotesController extends Controller
 
     public function downloadSignedNote($id, SharePointService $spService)
     {
+        $this->authorize('document_center.download_signed');
         try {
             $log = Actionlog::findOrFail($id);
+            abort_unless(
+                in_array($log->action_type, ['checkout', 'checkin from'], true)
+                    && $log->item_type === Asset::class
+                    && $log->target_type === User::class,
+                404
+            );
 
             if (!$log->signed_note_path) {
                 return redirect()->back()->with('error', 'No signed document found for this record.');

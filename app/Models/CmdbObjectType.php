@@ -17,6 +17,10 @@ class CmdbObjectType extends Model
         'icon',
         'description',
         'schema_definition',
+        'default_location_id',
+        'default_sublocation_id',
+        'default_department_id',
+        'default_subdepartment_id',
     ];
 
     protected $casts = [
@@ -26,5 +30,25 @@ class CmdbObjectType extends Model
     public function objects()
     {
         return $this->hasMany(CmdbObject::class, 'type_id');
+    }
+
+    public function defaultLocation()
+    {
+        return $this->belongsTo(Location::class, 'default_location_id');
+    }
+
+    public function defaultSublocation()
+    {
+        return $this->belongsTo(Location::class, 'default_sublocation_id');
+    }
+
+    public function defaultDepartment()
+    {
+        return $this->belongsTo(Department::class, 'default_department_id');
+    }
+
+    public function defaultSubdepartment()
+    {
+        return $this->belongsTo(Department::class, 'default_subdepartment_id');
     }
 }

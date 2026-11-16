@@ -53,6 +53,39 @@ class ImporterTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_importer_offers_departments_custom_fields_and_fieldsets(): void
+    {
+        $component = Livewire::actingAs(User::factory()->canImport()->create())
+            ->test(Importer::class);
+
+        $importTypes = $component->get('importTypes');
+        $columnOptions = $component->get('columnOptions');
+
+        $this->assertArrayHasKey('department', $importTypes);
+        $this->assertArrayHasKey('customField', $importTypes);
+        $this->assertArrayHasKey('fieldset', $importTypes);
+        $this->assertArrayHasKey('parent_import_key', $columnOptions['department']);
+        $this->assertArrayHasKey('fieldset_required', $columnOptions['customField']);
+        $this->assertArrayHasKey('required_fields', $columnOptions['fieldset']);
+    }
+
+    public function test_granular_import_permission_limits_the_available_import_types(): void
+    {
+        $user = User::factory()->create([
+            'permissions' => json_encode(['imports.categories' => '1']),
+        ]);
+        Import::factory()->categories()->create(['created_by' => $user->id]);
+        Import::factory()->asset()->create(['created_by' => $user->id]);
+
+        $component = Livewire::actingAs($user)->test(Importer::class);
+        $importTypes = $component->get('importTypes');
+
+        $this->assertArrayHasKey('category', $importTypes);
+        $this->assertArrayNotHasKey('asset', $importTypes);
+        $this->assertArrayNotHasKey('department', $importTypes);
+        $this->assertSame(['category'], collect($component->get('files')->items())->pluck('import_type')->all());
+    }
+
     public function test_bulk_deletes_owned_imports()
     {
         Storage::fake();

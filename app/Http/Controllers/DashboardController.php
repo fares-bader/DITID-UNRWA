@@ -51,7 +51,7 @@ class DashboardController extends Controller
             $counts['grand_total'] = $counts['asset'] + $counts['accessory'] + $counts['license'] + $counts['consumable'];
 
             $canViewAssets = Gate::allows('index', Asset::class);
-            $canManageRequests = Gate::allows('unrwa_requests.manage');
+            $canManageRequests = Gate::allows('unrwa_requests.view');
             $canViewDocumentCenter = Gate::allows('document_center.view');
             $canCheckinAssets = Gate::allows('checkin', Asset::class);
 

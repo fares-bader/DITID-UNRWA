@@ -16,19 +16,39 @@
     .inventory-dashboard .inventory-card { display:block; flex:1 0 calc((100% - 60px) / 6); min-width:178px; padding:14px; color:var(--inventory-ink); background:var(--box-bg,#fff); border:1px solid var(--inventory-line); border-radius:8px; transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease; }
     .inventory-dashboard .inventory-card:hover,.inventory-dashboard .inventory-card:focus { color:var(--inventory-ink); text-decoration:none; transform:translateY(-2px); border-color:#8abbd0; box-shadow:0 7px 18px rgba(28,57,79,.1); }
     .inventory-dashboard .inventory-card:focus-visible { outline:3px solid #54a9d5; outline-offset:2px; }
-    .inventory-dashboard .inventory-card-head { display:flex; align-items:center; gap:10px; margin-bottom:14px; font-weight:700; }
+    .inventory-dashboard .inventory-card-head { display:flex; align-items:center; gap:10px; min-width:0; margin-bottom:14px; }
     .inventory-dashboard .inventory-card-icon { display:grid; place-items:center; width:34px; height:34px; color:#12638a; background:#e8f4f8; border-radius:9px; }
-    .inventory-dashboard .inventory-card-total { margin-inline-start:auto; color:var(--inventory-muted); font-size:12px; font-weight:500; }
-    .inventory-dashboard .inventory-card-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-    .inventory-dashboard .inventory-metric { padding-top:9px; border-top:1px solid var(--inventory-line); }
-    .inventory-dashboard .inventory-metric strong { display:block; font-size:19px; line-height:1.2; }
-    .inventory-dashboard .inventory-metric span { color:var(--inventory-muted); font-size:11px; }
+    .inventory-dashboard .inventory-card-icon { flex:0 0 34px; }
+    .inventory-dashboard .inventory-card-heading { display:flex; align-items:center; flex-wrap:wrap; gap:7px; min-width:0; }
+    .inventory-dashboard .inventory-card-title { color:var(--inventory-ink); font-size:15px; font-weight:700; line-height:1.25; }
+    .inventory-dashboard .inventory-card-total { display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:23px; padding:0 7px; color:#12638a; background:#e8f4f8; border:1px solid #d7eaf1; border-radius:12px; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .inventory-dashboard .inventory-card-breakdown-label { display:block; margin-bottom:2px; color:var(--inventory-muted); font-size:10px; font-weight:600; }
+    .inventory-dashboard .inventory-card-metrics { display:grid; gap:8px; }
+    .inventory-dashboard .inventory-card-metrics-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .inventory-dashboard .inventory-card-metrics-two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .inventory-dashboard .inventory-metric { min-width:0; padding:8px 4px 0 0; border-top:1px solid var(--inventory-line); }
+    .inventory-dashboard .inventory-metric strong { display:block; font-size:17px; line-height:1.2; font-variant-numeric:tabular-nums; }
+    .inventory-dashboard .inventory-metric span { display:block; min-height:30px; color:var(--inventory-muted); font-size:10px; line-height:1.35; }
+    .inventory-dashboard .inventory-metric-unavailable strong { color:#b42318; }
+    .inventory-dashboard .inventory-metric .inventory-status-label { display:flex !important; align-items:flex-start; min-height:0; padding-top:4px; }
+    .inventory-dashboard .inventory-metric .inventory-status-dot { display:block; flex:0 0 9px; width:9px; min-width:9px; height:9px; min-height:9px; margin:2px 0 0; padding:0; line-height:0; border:0; border-radius:50%; cursor:help; }
+    .inventory-dashboard .inventory-status-dot:focus-visible { outline:2px solid #12638a; outline-offset:3px; }
+    .inventory-dashboard .inventory-status-dot-ready { background:#16804a; }
+    .inventory-dashboard .inventory-status-dot-unavailable { background:#c62828; }
+    .inventory-dashboard .inventory-status-dot-issued { background:#d99a00; }
+    .inventory-dashboard .inventory-card-warehouse { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:9px; padding:8px 10px; color:var(--inventory-ink); background:rgba(18,99,138,.06); border:1px solid rgba(18,99,138,.1); border-radius:6px; }
+    .inventory-dashboard .inventory-card-warehouse-label { display:block; font-size:11px; font-weight:600; line-height:1.25; }
+    .inventory-dashboard .inventory-card-warehouse-help { display:block; margin-top:2px; color:var(--inventory-muted); font-size:9px; line-height:1.25; }
+    .inventory-dashboard .inventory-card-warehouse strong { flex:0 0 auto; color:#12638a; font-size:15px; line-height:1.2; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .inventory-dashboard .inventory-metrics-note { margin:-8px 0 18px; color:var(--inventory-muted); font-size:12px; }
     .inventory-dashboard .inventory-filter-grid { display:grid; grid-template-columns:repeat(4,minmax(150px,1fr)); gap:12px; align-items:end; }
     .inventory-dashboard .inventory-filter-grid .form-group { margin:0; }
     .inventory-dashboard .inventory-filter-grid label { color:var(--inventory-ink); font-size:12px; }
     .inventory-dashboard .inventory-table-wrap { overflow-x:auto; }
     .inventory-dashboard .inventory-table { min-width:780px; margin-bottom:0; }
     .inventory-dashboard .inventory-table th { white-space:nowrap; background:var(--ui-table-head-bg,#f5f8fa); color:var(--header-color,#4c6275); }
+    .inventory-dashboard .inventory-table .inventory-breakdown-heading { text-align:center; }
+    .inventory-dashboard .inventory-table .inventory-warehouse-column { border-inline-start:2px solid #8abbd0; background:rgba(18,99,138,.055); }
     .inventory-dashboard .inventory-table td { vertical-align:middle; }
     .inventory-dashboard .inventory-number { font-variant-numeric:tabular-nums; font-weight:700; }
     .inventory-dashboard .inventory-remaining-value { color:#16804a; }
@@ -53,8 +73,8 @@
             <h1><i class="fas fa-chart-pie" aria-hidden="true"></i> {{ trans('general.inventory_dashboard_title') }}</h1>
             <p>{{ trans('general.inventory_dashboard_intro') }}</p>
         </div>
-        <span class="label label-default"><i class="fas fa-warehouse" aria-hidden="true"></i> {{ trans('general.inventory_remaining_only') }}</span>
     </header>
+    <p class="inventory-metrics-note" role="note"><i class="fas fa-circle-info" aria-hidden="true"></i> {{ trans('general.inventory_metrics_overlap_help') }}</p>
 
     <section class="inventory-cards" aria-label="{{ trans('general.inventory_quick_access') }}">
         @foreach ($availableTypes as $inventoryType)
@@ -63,16 +83,27 @@
                 $cardUrls = ['assets' => route('hardware.index'), 'cmdb' => route('cmdb.objects.index'), 'licenses' => route('licenses.index'), 'accessories' => route('accessories.index'), 'consumables' => route('consumables.index'), 'components' => route('components.index')];
                 $cardSummary = $summary[$inventoryType];
                 $typeLabel = trans('general.inventory_type_'.$inventoryType);
+                $numberFontSize = static fn ($value): float => max(11, 18 - max(0, strlen((string) abs((int) $value)) - 3) * 1.5);
             @endphp
-            <a class="inventory-card" href="{{ $cardUrls[$inventoryType] }}" aria-label="{{ $typeLabel }} &mdash; {{ trans('general.inventory_remaining') }}: {{ number_format($cardSummary['remaining']) }}">
+            <a class="inventory-card" href="{{ $cardUrls[$inventoryType] }}" aria-label="{{ $typeLabel }}; {{ trans('general.inventory_total') }}: {{ number_format($cardSummary['total']) }}; {{ $inventoryType === 'cmdb' ? trans('general.inventory_unlinked') : trans('general.inventory_remaining') }}: {{ number_format($cardSummary['remaining']) }}; {{ $inventoryType === 'assets' ? trans('general.inventory_unavailable').': '.number_format($cardSummary['unavailable']).'; ' : '' }}{{ $inventoryType === 'cmdb' ? trans('general.inventory_linked') : trans('general.inventory_issued') }}: {{ number_format($cardSummary['issued']) }}; {{ trans('general.inventory_in_warehouse') }} ({{ trans('general.inventory_warehouse_overlap_short') }}): {{ $cardSummary['warehouse'] === null ? trans('general.inventory_not_applicable') : number_format($cardSummary['warehouse']) }}">
                 <span class="inventory-card-head">
                     <span class="inventory-card-icon"><i class="fas {{ $cardIcons[$inventoryType] }}" aria-hidden="true"></i></span>
-                    <span>{{ $typeLabel }}</span>
-                    <span class="inventory-card-total">{{ number_format($cardSummary['total']) }} {{ trans('general.inventory_total') }}</span>
+                    <span class="inventory-card-heading">
+                        <span class="inventory-card-title">{{ $typeLabel }}</span>
+                        <span class="inventory-card-total" style="font-size: {{ $numberFontSize($cardSummary['total']) }}px" aria-label="{{ trans('general.inventory_total') }}: {{ number_format($cardSummary['total']) }}">{{ number_format($cardSummary['total']) }}</span>
+                    </span>
                 </span>
-                <span class="inventory-card-metrics">
-                    <span class="inventory-metric"><strong class="inventory-remaining-value">{{ number_format($cardSummary['remaining']) }}</strong><span>{{ $inventoryType === 'cmdb' ? trans('general.inventory_unlinked') : trans('general.inventory_remaining') }}</span></span>
-                    <span class="inventory-metric"><strong>{{ number_format($cardSummary['issued']) }}</strong><span>{{ $inventoryType === 'cmdb' ? trans('general.inventory_linked') : trans('general.inventory_issued') }}</span></span>
+                <span class="inventory-card-breakdown-label">{{ trans('general.inventory_total_breakdown') }}</span>
+                <span class="inventory-card-metrics {{ $inventoryType === 'assets' ? 'inventory-card-metrics-three' : 'inventory-card-metrics-two' }}">
+                    <span class="inventory-metric"><strong class="inventory-remaining-value" style="font-size: {{ $numberFontSize($cardSummary['remaining']) }}px">{{ number_format($cardSummary['remaining']) }}</strong>@if ($inventoryType === 'cmdb')<span>{{ trans('general.inventory_unlinked') }}</span>@else<span class="inventory-status-label"><span class="inventory-status-dot inventory-status-dot-ready" role="img" tabindex="0" aria-label="{{ trans('general.inventory_ready_for_use') }}" title="{{ trans('general.inventory_ready_for_use') }}"></span></span>@endif</span>
+                    @if ($inventoryType === 'assets')
+                        <span class="inventory-metric inventory-metric-unavailable"><strong style="font-size: {{ $numberFontSize($cardSummary['unavailable']) }}px">{{ number_format($cardSummary['unavailable']) }}</strong><span class="inventory-status-label"><span class="inventory-status-dot inventory-status-dot-unavailable" role="img" tabindex="0" aria-label="{{ trans('general.inventory_not_ready') }}" title="{{ trans('general.inventory_not_ready') }}"></span></span></span>
+                    @endif
+                    <span class="inventory-metric"><strong style="font-size: {{ $numberFontSize($cardSummary['issued']) }}px">{{ number_format($cardSummary['issued']) }}</strong>@if ($inventoryType === 'cmdb')<span>{{ trans('general.inventory_linked') }}</span>@else<span class="inventory-status-label"><span class="inventory-status-dot inventory-status-dot-issued" role="img" tabindex="0" aria-label="{{ trans('general.inventory_issued_state') }}" title="{{ trans('general.inventory_issued_state') }}"></span></span>@endif</span>
+                </span>
+                <span class="inventory-card-warehouse">
+                    <span><span class="inventory-card-warehouse-label"><i class="fas fa-warehouse" aria-hidden="true"></i> {{ trans('general.inventory_in_warehouse') }}</span><span class="inventory-card-warehouse-help">{{ trans('general.inventory_warehouse_overlap_short') }}</span></span>
+                    <strong @if ($cardSummary['warehouse'] !== null) style="font-size: {{ $numberFontSize($cardSummary['warehouse']) }}px" @endif>{{ $cardSummary['warehouse'] === null ? trans('general.inventory_not_applicable') : number_format($cardSummary['warehouse']) }}</strong>
                 </span>
             </a>
         @endforeach
@@ -83,6 +114,7 @@
             <h2 class="box-title" id="inventory-filter-title"><i class="fas fa-filter" aria-hidden="true"></i> {{ trans('general.inventory_filter') }}</h2>
         </div>
         <div class="box-body">
+            <p class="text-muted">{{ trans('general.inventory_filter_scope_help') }}</p>
             <form method="GET" action="{{ route('inventory.dashboard') }}" class="inventory-filter-grid">
                 <div class="form-group">
                     <label for="inventory-type">{{ trans('general.inventory_type') }}</label>
@@ -154,14 +186,18 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="form-group">
+                    <label for="inventory-warehouse">{{ trans('general.warehouse_location') }}</label>
+                    <select class="form-control" id="inventory-warehouse" name="warehouse" @disabled(in_array($type, ['cmdb', 'licenses'], true))>
+                        <option value="">{{ trans('general.all') }}</option>
+                        @foreach ($filterOptions['warehouses'] as $warehouse)
+                            <option value="{{ $warehouse->id }}" @selected($filters['warehouse'] === (string) $warehouse->id)>{{ $warehouse->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div class="inventory-filter-actions">
-                    <input type="hidden" name="availability" value="{{ $filters['availability'] }}">
                     <button class="btn btn-primary" type="submit"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> {{ trans('general.search') }}</button>
-                    <a class="btn btn-default" href="{{ route('inventory.dashboard', ['type' => $type, 'group_by' => $groupBy, 'availability' => 'remaining']) }}">{{ trans('general.inventory_clear_filters') }}</a>
-                    <a class="btn btn-default" href="{{ route('inventory.dashboard', ['type' => $type, 'group_by' => $groupBy, 'availability' => 'all']) }}">{{ trans('general.inventory_show_all') }}</a>
-                    @if ($filters['availability'] === 'all')
-                        <a class="btn btn-default" href="{{ route('inventory.dashboard', ['type' => $type, 'group_by' => $groupBy, 'availability' => 'remaining']) }}">{{ trans('general.inventory_remaining_only') }}</a>
-                    @endif
+                    <a class="btn btn-default" href="{{ route('inventory.dashboard', ['type' => $type, 'group_by' => $groupBy]) }}">{{ trans('general.inventory_clear_filters') }}</a>
                 </div>
             </form>
         </div>
@@ -194,13 +230,22 @@
             @if ($groups->count())
                 <div class="inventory-table-wrap" tabindex="0" role="region" aria-label="{{ trans('general.inventory_group_summary') }}">
                     <table class="table table-hover inventory-table">
-                        <thead><tr>
-                            <th>{{ trans('general.inventory_'.$groupBy) }}</th>
-                            <th class="text-right">{{ trans('general.inventory_items') }}</th>
-                            <th class="text-right">{{ trans('general.inventory_total') }}</th>
-                            <th class="text-right">{{ trans('general.inventory_issued') }}</th>
-                            <th class="text-right">{{ trans('general.inventory_remaining') }}</th>
-                        </tr></thead>
+                        <thead>
+                            <tr>
+                                <th rowspan="2">{{ trans('general.inventory_'.$groupBy) }}</th>
+                                <th rowspan="2" class="text-right">{{ trans('general.inventory_items') }}</th>
+                                <th rowspan="2" class="text-right">{{ trans('general.inventory_total') }}</th>
+                                <th colspan="{{ $type === 'assets' ? 3 : 2 }}" class="inventory-breakdown-heading">{{ trans('general.inventory_total_breakdown') }}</th>
+                                <th rowspan="2" class="text-right inventory-warehouse-column">{{ trans('general.inventory_in_warehouse') }}</th>
+                            </tr>
+                            <tr>
+                                <th class="text-right">{{ trans('general.inventory_remaining') }}</th>
+                                @if ($type === 'assets')
+                                    <th class="text-right">{{ trans('general.inventory_unavailable') }}</th>
+                                @endif
+                                <th class="text-right">{{ trans('general.inventory_issued') }}</th>
+                            </tr>
+                        </thead>
                         <tbody>
                             @foreach ($groups as $group)
                                 @php($groupQuery = array_merge(request()->except(['page', 'group']), ['type' => $type, 'group_by' => $groupBy, 'group' => (string) $group->group_key]))
@@ -208,8 +253,12 @@
                                     <td><a class="inventory-group-link" href="{{ route('inventory.dashboard', $groupQuery) }}#inventory-details"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ $group->group_name }}</a></td>
                                     <td class="text-right inventory-number">{{ number_format($group->item_count) }}</td>
                                     <td class="text-right inventory-number">{{ number_format($group->total_count) }}</td>
-                                    <td class="text-right inventory-number">{{ number_format($group->issued_count) }}</td>
                                     <td class="text-right inventory-number inventory-remaining-value">{{ number_format($group->remaining_count) }}</td>
+                                    @if ($type === 'assets')
+                                        <td class="text-right inventory-number">{{ number_format($group->unavailable_count) }}</td>
+                                    @endif
+                                    <td class="text-right inventory-number">{{ number_format($group->issued_count) }}</td>
+                                    <td class="text-right inventory-number inventory-warehouse-column">{{ $group->warehouse_count === null ? trans('general.inventory_not_applicable') : number_format($group->warehouse_count) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -234,17 +283,26 @@
                 @if ($items->count())
                     <div class="inventory-table-wrap" tabindex="0" role="region" aria-label="{{ trans('general.inventory_details') }}">
                         <table class="table table-hover inventory-table">
-                            <thead><tr>
-                                <th>{{ trans('general.inventory_item_name') }}</th>
-                                <th>{{ trans('general.inventory_model') }}</th>
-                                <th>{{ trans('general.inventory_category') }}</th>
-                                <th>{{ trans('general.inventory_supplier') }}</th>
-                                <th>{{ trans('general.inventory_manufacturer') }}</th>
-                                <th>{{ trans('general.inventory_status') }}</th>
-                                <th class="text-right">{{ trans('general.inventory_total') }}</th>
-                                <th class="text-right">{{ trans('general.inventory_issued') }}</th>
-                                <th class="text-right">{{ trans('general.inventory_remaining') }}</th>
-                            </tr></thead>
+                            <thead>
+                                <tr>
+                                    <th rowspan="2">{{ trans('general.inventory_item_name') }}</th>
+                                    <th rowspan="2">{{ trans('general.inventory_model') }}</th>
+                                    <th rowspan="2">{{ trans('general.inventory_category') }}</th>
+                                    <th rowspan="2">{{ trans('general.inventory_supplier') }}</th>
+                                    <th rowspan="2">{{ trans('general.inventory_manufacturer') }}</th>
+                                    <th rowspan="2">{{ trans('general.inventory_status') }}</th>
+                                    <th rowspan="2" class="text-right">{{ trans('general.inventory_total') }}</th>
+                                    <th colspan="{{ $type === 'assets' ? 3 : 2 }}" class="inventory-breakdown-heading">{{ trans('general.inventory_total_breakdown') }}</th>
+                                    <th rowspan="2" class="text-right inventory-warehouse-column">{{ trans('general.inventory_in_warehouse') }}</th>
+                                </tr>
+                                <tr>
+                                    <th class="text-right">{{ trans('general.inventory_remaining') }}</th>
+                                    @if ($type === 'assets')
+                                        <th class="text-right">{{ trans('general.inventory_unavailable') }}</th>
+                                    @endif
+                                    <th class="text-right">{{ trans('general.inventory_issued') }}</th>
+                                </tr>
+                            </thead>
                             <tbody>
                                 @foreach ($items as $item)
                                     <tr>
@@ -255,8 +313,12 @@
                                         <td>{{ $item['manufacturer'] }}</td>
                                         <td>{{ $item['status'] }}</td>
                                         <td class="text-right inventory-number">{{ number_format($item['total']) }}</td>
-                                        <td class="text-right inventory-number">{{ number_format($item['issued']) }}</td>
                                         <td class="text-right inventory-number inventory-remaining-value">{{ number_format($item['remaining']) }}</td>
+                                        @if ($type === 'assets')
+                                            <td class="text-right inventory-number">{{ number_format($item['unavailable']) }}</td>
+                                        @endif
+                                        <td class="text-right inventory-number">{{ number_format($item['issued']) }}</td>
+                                        <td class="text-right inventory-number inventory-warehouse-column">{{ $item['warehouse'] === null ? trans('general.inventory_not_applicable') : number_format($item['warehouse']) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

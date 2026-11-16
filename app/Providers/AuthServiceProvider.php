@@ -17,6 +17,7 @@ use App\Models\License;
 use App\Models\Location;
 use App\Models\Maintenance;
 use App\Models\MaintenanceType;
+use App\Importer\ImportTypePermissions;
 use App\Models\Manufacturer;
 use App\Models\PredefinedKit;
 use App\Models\Statuslabel;
@@ -175,10 +176,14 @@ class AuthServiceProvider extends ServiceProvider
 
         // Can the user import CSVs?
         Gate::define('import', function ($user) {
-            if ($user->hasAccess('import')) {
-                return true;
-            }
+            return $user->hasAccess('import')
+                || collect(ImportTypePermissions::PERMISSIONS)->contains(fn ($permission) => $user->hasAccess($permission));
         });
+        foreach (ImportTypePermissions::PERMISSIONS as $type => $permission) {
+            Gate::define(ImportTypePermissions::gateFor($type), function ($user) use ($permission) {
+                return $user->hasAccess('import') || $user->hasAccess($permission) || $user->hasAccess('admin');
+            });
+        }
 // ====== UNRWA Custom Gates ======
         Gate::define('cmdb.view', function ($user) {
             return $user->hasAccess('cmdb.view') || $user->hasAccess('admin');
@@ -192,11 +197,47 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('cmdb.delete', function ($user) {
             return $user->hasAccess('cmdb.delete') || $user->hasAccess('admin');
         });
+        Gate::define('unrwa_requests.view', function ($user) {
+            return $user->hasAccess('unrwa_requests.view') || $user->hasAccess('unrwa_requests.manage') || $user->hasAccess('admin');
+        });
+        Gate::define('unrwa_requests.submit', function ($user) {
+            return $user->hasAccess('unrwa_requests.submit') || $user->hasAccess('unrwa_requests.manage') || $user->hasAccess('admin');
+        });
+        Gate::define('unrwa_requests.fulfill', function ($user) {
+            return $user->hasAccess('unrwa_requests.fulfill') || $user->hasAccess('unrwa_requests.manage') || $user->hasAccess('admin');
+        });
+        Gate::define('unrwa_requests.edit', function ($user) {
+            return $user->hasAccess('unrwa_requests.edit') || $user->hasAccess('unrwa_requests.manage') || $user->hasAccess('admin');
+        });
+        Gate::define('unrwa_requests.cancel', function ($user) {
+            return $user->hasAccess('unrwa_requests.cancel') || $user->hasAccess('unrwa_requests.manage') || $user->hasAccess('admin');
+        });
         Gate::define('unrwa_requests.manage', function ($user) {
-            return $user->hasAccess('unrwa_requests.manage') || $user->hasAccess('admin');
+            return $user->can('unrwa_requests.view')
+                && $user->can('unrwa_requests.fulfill')
+                && $user->can('unrwa_requests.edit')
+                && $user->can('unrwa_requests.cancel');
         });
         Gate::define('document_center.view', function ($user) {
             return $user->hasAccess('document_center.view') || $user->hasAccess('admin');
+        });
+        Gate::define('document_center.print', function ($user) {
+            return $user->hasAccess('document_center.print') || $user->hasAccess('admin');
+        });
+        Gate::define('document_center.upload_signed', function ($user) {
+            return $user->hasAccess('document_center.upload_signed') || $user->hasAccess('admin');
+        });
+        Gate::define('document_center.download_signed', function ($user) {
+            return $user->hasAccess('document_center.download_signed') || $user->hasAccess('admin');
+        });
+        Gate::define('inventory_dashboard.view', function ($user) {
+            return $user->hasAccess('inventory_dashboard.view') || $user->hasAccess('admin');
+        });
+        Gate::define('load_notes.print', function ($user) {
+            return $user->hasAccess('load_notes.print') || $user->hasAccess('admin');
+        });
+        Gate::define('checkin_receipts.print', function ($user) {
+            return $user->hasAccess('checkin_receipts.print') || $user->hasAccess('admin');
         });
         // ================================
         Gate::define('assets.view.encrypted_custom_fields', function ($user) {
@@ -213,14 +254,24 @@ class AuthServiceProvider extends ServiceProvider
                 return true;
             }
         });
+        Gate::define('reports.export', function ($user) {
+            return ($user->hasAccess('reports.view') && $user->hasAccess('reports.export'))
+                || $user->hasAccess('admin');
+        });
+        Gate::define('reports.templates.manage', function ($user) {
+            return ($user->hasAccess('reports.view') && $user->hasAccess('reports.templates.manage'))
+                || $user->hasAccess('admin');
+        });
+        Gate::define('reports.acceptance.manage', function ($user) {
+            return ($user->hasAccess('reports.view') && $user->hasAccess('reports.acceptance.manage'))
+                || $user->hasAccess('admin');
+        });
 
         // -----------------------------------------
         // Activity
         // -----------------------------------------
         Gate::define('activity.view', function ($user) {
-            if (($user->hasAccess('reports.view')) || ($user->hasAccess('admin'))) {
-                return true;
-            }
+            return $user->hasAccess('activity.view') || $user->hasAccess('admin');
         });
 
         // -----------------------------------------

@@ -102,11 +102,15 @@
                 <form action="{{ route('unrwa.requests.bulk-fulfill') }}" method="POST" id="bulkFulfillForm">
                     @csrf
                     
+                    @can('unrwa_requests.fulfill')
+                    @can('checkout', \App\Models\Asset::class)
                     <div style="margin-bottom: 15px;">
                         <button type="button" id="btnBulkFulfill" class="btn btn-success">
                             <i class="fas fa-check-double"></i> Fulfill Selected Requests (Unified Load Note)
                         </button>
                     </div>
+                    @endcan
+                    @endcan
                     <p id="bulk-selection-message" class="text-danger" role="status" aria-live="polite"></p>
 
                     <div class="table-responsive desktop-request-table">
@@ -132,7 +136,7 @@
                                 @forelse($requests as $req)
                                     <tr class="request-record {{ $req->batch_groups->isNotEmpty() ? 'has-delivery-group' : '' }}" data-status="{{ strtolower($req->status) }}" data-grouped="{{ $req->batch_groups->isNotEmpty() ? 'yes' : 'no' }}" data-search="{{ strtolower($req->id.' '.($req->user?->display_name ?? '').' '.($req->category?->name ?? '').' '.($req->assetModel?->name ?? 'Any Model').' '.($req->notes ?? '').' '.$req->batch_search_term) }}" @if($req->batch_groups->isNotEmpty()) style="--request-group-color: {{ $req->batch_groups->first()->color }};" @endif>
                                         <td>
-                                            @if($req->status == 'Pending' && $req->available_count > 0 && $req->remaining_quantity > 0)
+                                            @if($req->status == 'Pending' && $req->available_count > 0 && $req->remaining_quantity > 0 && auth()->user()->can('unrwa_requests.fulfill') && auth()->user()->can('checkout', \App\Models\Asset::class))
                                                 <input type="checkbox" id="request-selection-{{ $req->id }}" name="request_ids[]" value="{{ $req->id }}" class="req-checkbox" data-user="{{ $req->user_id }}" style="transform: scale(1.3);">
                                                 <label class="sr-only" for="request-selection-{{ $req->id }}">Select request {{ $req->id }} by {{ $req->user?->display_name ?? 'Unknown' }}</label>
                                             @endif
@@ -209,15 +213,18 @@
                                         
                                         <td class="text-right">
                                             @if($req->status == 'Pending')
+                                                @can('unrwa_requests.edit')
                                                 <button type="button" class="btn btn-sm btn-info" data-toggle="modal" data-target="#editModal{{ $req->id }}" title="Edit Request" aria-label="Edit request {{ $req->id }}">
                                                     <i class="fas fa-edit"></i>
                                                 </button>
-                                                
+                                                @endcan
+                                                @can('unrwa_requests.cancel')
                                                 <button type="button" class="btn btn-sm btn-danger cancel-btn" data-url="{{ route('unrwa.requests.cancel', $req->id) }}" title="Reject Request" aria-label="Reject request {{ $req->id }}">
                                                     <i class="fas fa-times"></i>
                                                 </button>
+                                                @endcan
 
-                                                @if($req->available_count > 0 && $req->remaining_quantity > 0)
+                                                @if($req->available_count > 0 && $req->remaining_quantity > 0 && auth()->user()->can('unrwa_requests.fulfill') && auth()->user()->can('checkout', \App\Models\Asset::class))
                                                     <a href="{{ route('unrwa.requests.fulfill', $req->id) }}" class="btn btn-sm bg-maroon" data-toggle="tooltip" title="{{ trans('general.unrwa_fulfill_request', ['id' => $req->id]) }}" aria-label="{{ trans('general.unrwa_fulfill_request', ['id' => $req->id]) }}">
                                                         <i class="fas fa-check" aria-hidden="true"></i>
                                                     </a>
@@ -227,9 +234,11 @@
 
                                             @elseif($req->status == 'Fulfilled' && $req->log_id)
                                                 <!-- ====== UNRWA Customization: Print Load Note Button ====== -->
-                                                <a href="{{ route('hardware.loadnote', $req->log_id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-default" data-toggle="tooltip" title="{{ trans('general.unrwa_print_load_note') }}" aria-label="{{ trans('general.unrwa_print_request_load_note', ['id' => $req->id]) }}">
-                                                    <i class="fas fa-print" aria-hidden="true"></i>
-                                                </a>
+                                                @can('load_notes.print')
+                                                    <a href="{{ route('hardware.loadnote', $req->log_id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-default" data-toggle="tooltip" title="{{ trans('general.unrwa_print_load_note') }}" aria-label="{{ trans('general.unrwa_print_request_load_note', ['id' => $req->id]) }}">
+                                                        <i class="fas fa-print" aria-hidden="true"></i>
+                                                    </a>
+                                                @endcan
                                                 <!-- ========================================================= -->
                                             @else
                                                 <button type="button" class="btn btn-sm btn-default" disabled>Processed</button>
@@ -278,12 +287,16 @@
                                     @if($req->status === 'Pending')
                                         @if($req->available_count > 0 && $req->remaining_quantity > 0)
                                             <button type="button" class="btn btn-default btn-sm mobile-request-select" data-request-id="{{ $req->id }}" data-user="{{ $req->user_id }}" aria-pressed="false">Select</button>
-                                            <a href="{{ route('unrwa.requests.fulfill', $req->id) }}" class="btn btn-success btn-sm" title="{{ trans('general.unrwa_fulfill_request', ['id' => $req->id]) }}" aria-label="{{ trans('general.unrwa_fulfill_request', ['id' => $req->id]) }}"><i class="fas fa-check" aria-hidden="true"></i></a>
+                                            @can('unrwa_requests.fulfill')
+                                            @can('checkout', \App\Models\Asset::class)
+                                                <a href="{{ route('unrwa.requests.fulfill', $req->id) }}" class="btn btn-success btn-sm" title="{{ trans('general.unrwa_fulfill_request', ['id' => $req->id]) }}" aria-label="{{ trans('general.unrwa_fulfill_request', ['id' => $req->id]) }}"><i class="fas fa-check" aria-hidden="true"></i></a>
+                                            @endcan
+                                            @endcan
                                         @endif
-                                        <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#editModal{{ $req->id }}">Edit</button>
-                                        <button type="button" class="btn btn-danger btn-sm cancel-btn" data-url="{{ route('unrwa.requests.cancel', $req->id) }}">Reject</button>
+                                        @can('unrwa_requests.edit')<button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#editModal{{ $req->id }}">Edit</button>@endcan
+                                        @can('unrwa_requests.cancel')<button type="button" class="btn btn-danger btn-sm cancel-btn" data-url="{{ route('unrwa.requests.cancel', $req->id) }}">Reject</button>@endcan
                                     @elseif($req->status === 'Fulfilled' && $req->log_id)
-                                        <a href="{{ route('hardware.loadnote', $req->log_id) }}" target="_blank" rel="noopener" class="btn btn-default btn-sm" data-toggle="tooltip" title="{{ trans('general.unrwa_print_load_note') }}" aria-label="{{ trans('general.unrwa_print_request_load_note', ['id' => $req->id]) }}"><i class="fas fa-print" aria-hidden="true"></i></a>
+                                        @can('load_notes.print')<a href="{{ route('hardware.loadnote', $req->log_id) }}" target="_blank" rel="noopener" class="btn btn-default btn-sm" data-toggle="tooltip" title="{{ trans('general.unrwa_print_load_note') }}" aria-label="{{ trans('general.unrwa_print_request_load_note', ['id' => $req->id]) }}"><i class="fas fa-print" aria-hidden="true"></i></a>@endcan
                                     @endif
                                 </div>
                             </article>
@@ -330,7 +343,7 @@
                                     </div>
                                     <div class="modal-footer">
                                         <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-                                        <button type="button" class="btn btn-primary save-edit-btn" data-id="{{ $req->id }}" data-url="{{ route('unrwa.requests.update', $req->id) }}">Save Changes</button>
+                                    @can('unrwa_requests.edit')<button type="button" class="btn btn-primary save-edit-btn" data-id="{{ $req->id }}" data-url="{{ route('unrwa.requests.update', $req->id) }}">Save Changes</button>@endcan
                                     </div>
                                 </div>
                             </div>

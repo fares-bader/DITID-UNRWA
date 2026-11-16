@@ -80,6 +80,7 @@ class LocationsController extends Controller
         $location = new Location;
         $location->name = $request->input('name');
         $location->parent_id = $request->input('parent_id', null);
+        $location->is_warehouse = $request->boolean('is_warehouse');
         $location->currency = $request->input('currency', '$');
         $location->address = $request->input('address');
         $location->address2 = $request->input('address2');
@@ -167,6 +168,7 @@ class LocationsController extends Controller
 
         $location->name = $request->input('name');
         $location->parent_id = $request->input('parent_id', null);
+        $location->is_warehouse = $request->boolean('is_warehouse');
         $location->currency = $request->input('currency', '$');
         $location->address = $request->input('address');
         $location->address2 = $request->input('address2');

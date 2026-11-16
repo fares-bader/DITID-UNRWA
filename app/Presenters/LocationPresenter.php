@@ -52,6 +52,14 @@ class LocationPresenter extends Presenter
                 'visible' => true,
                 'formatter' => 'locationsLinkFormatter',
             ], [
+                'field' => 'is_warehouse',
+                'scope' => 'col',
+                'searchable' => false,
+                'sortable' => true,
+                'switchable' => true,
+                'title' => trans('general.warehouse_location_marker'),
+                'visible' => true,
+            ], [
                 'field' => 'image',
                 'scope' => 'col',
                 'searchable' => false,

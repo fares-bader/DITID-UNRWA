@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\Log;
  *
  * Class LocationImporter
  */
-class LocationImporter extends ItemImporter
+class LocationImporter extends ParentChildImporter
 {
+    protected string $parentNameColumn = 'parent_location';
+
     protected $locations;
 
     public function __construct($filename)
@@ -29,9 +31,18 @@ class LocationImporter extends ItemImporter
         // clears the DB value. The base sanitize's reject-empty pass is
         // suppressed via the sanitizeItemForStoring override below.
         $this->item = [];
+        if ($this->hasDuplicateImportKey($row)) {
+            $this->setItemFromCsvIfPresent($row, 'name');
+            $this->failHierarchyRow(new Location, 'import_key', trans('general.importer.duplicate_import_key'));
+
+            return;
+        }
 
         // Straight CSV-to-item assignments for Location fillable fields.
         $this->setItemFromCsvIfPresent($row, 'name');
+        if ($this->csvRowHas($row, 'is_warehouse')) {
+            $this->item['is_warehouse'] = (bool) $this->fetchHumanBoolean($this->findCsvMatch($row, 'is_warehouse', ''));
+        }
         $this->setItemFromCsvIfPresent($row, 'address');
         $this->setItemFromCsvIfPresent($row, 'address2');
         $this->setItemFromCsvIfPresent($row, 'city');
@@ -43,13 +54,6 @@ class LocationImporter extends ItemImporter
         $this->setItemFromCsvIfPresent($row, 'notes');
         $this->setItemFromCsvIfPresent($row, 'tag_color');
 
-        // parent_location column resolves to parent_id on the model. Empty
-        // value clears the parent (root-level location); absent preserves.
-        if ($this->csvRowHas($row, 'parent_location')) {
-            $raw = $this->findCsvMatch($row, 'parent_location');
-            $this->item['parent_id'] = ($raw !== '') ? $this->createOrFetchLocation($raw) : null;
-        }
-
         // company column resolves to company_id. Applies to both create and
         // update paths (the old importer only did this on create - which
         // silently prevented reassigning a location to a different company
@@ -57,6 +61,41 @@ class LocationImporter extends ItemImporter
         if ($this->csvRowHas($row, 'company')) {
             $raw = $this->findCsvMatch($row, 'company');
             $this->item['company_id'] = ($raw !== '') ? $this->createOrFetchCompany($raw) : null;
+        }
+
+        // Parent references must resolve to a real location. We deliberately
+        // do not use createOrFetchLocation here because a typo would otherwise
+        // silently create an incomplete parent record.
+        if ($this->csvRowHas($row, 'parent_location') || $this->csvRowHas($row, 'parent_import_key')) {
+            $parentImportKey = trim((string) $this->findCsvMatch($row, 'parent_import_key', ''));
+            $parentName = $this->parentNameForRow($row, 'parent_location');
+            if ($parentImportKey !== '' && empty($parentName)) {
+                $this->failHierarchyRow(new Location, 'parent_id', trans('general.importer.parent_key_not_found', ['key' => $parentImportKey]));
+
+                return;
+            }
+
+            if ($parentName !== null) {
+                $parentId = $this->parentIdFromImportKey($row, 'location');
+                $parent = $parentId ? Location::find($parentId) : null;
+                $parentQuery = Location::where('name', $parentName);
+                if (array_key_exists('company_id', $this->item)) {
+                    $this->item['company_id']
+                        ? $parentQuery->where('company_id', $this->item['company_id'])
+                        : $parentQuery->whereNull('company_id');
+                }
+                $parent ??= $parentQuery->first();
+
+                if (! $parent) {
+                    $this->failHierarchyRow(new Location, 'parent_id', trans('general.importer.parent_not_found', ['parent' => $parentName]));
+
+                    return;
+                }
+
+                $this->item['parent_id'] = $parent->id;
+            } else {
+                $this->item['parent_id'] = null;
+            }
         }
 
         // Manager lookup: the 'manager' CSV column is the full name string
@@ -80,7 +119,11 @@ class LocationImporter extends ItemImporter
             $this->item['manager_id'] = null;
         }
 
-        $this->createLocationIfNotExists($row);
+        $location = $this->createLocationIfNotExists($row);
+        $key = trim((string) $this->findCsvMatch($row, 'import_key', ''));
+        if ($location instanceof Location && $key !== '') {
+            $this->importRowsByKey[$key]['_location_id'] = (string) $location->id;
+        }
     }
 
     /**
@@ -108,7 +151,18 @@ class LocationImporter extends ItemImporter
         $editingLocation = false;
         $name = trim($this->item['name'] ?? '');
 
-        $location = Location::where('name', '=', $name)->first();
+        $locationQuery = Location::where('name', '=', $name);
+        if (array_key_exists('parent_id', $this->item)) {
+            $this->item['parent_id']
+                ? $locationQuery->where('parent_id', $this->item['parent_id'])
+                : $locationQuery->whereNull('parent_id');
+        }
+        if (array_key_exists('company_id', $this->item)) {
+            $this->item['company_id']
+                ? $locationQuery->where('company_id', $this->item['company_id'])
+                : $locationQuery->whereNull('company_id');
+        }
+        $location = $locationQuery->first();
 
         if ($this->findCsvMatch($row, 'id') != '') {
             // Override location if an ID was given
@@ -162,4 +216,5 @@ class LocationImporter extends ItemImporter
         }
 
     }
+
 }

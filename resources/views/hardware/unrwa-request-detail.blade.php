@@ -32,10 +32,10 @@
                 @endif
             </div>
             <div class="request-detail-actions">
-                <a href="{{ route('unrwa.requests.manage') }}" class="btn btn-default">
+                @can('unrwa_requests.view')<a href="{{ route('unrwa.requests.manage') }}" class="btn btn-default">
                     <i class="fas fa-arrow-left" aria-hidden="true"></i> {{ trans('general.unrwa_request_back_to_manage') }}
-                </a>
-                @if($assetRequest->status === 'Pending' && $remainingQuantity > 0)
+                </a>@endcan
+                @if($assetRequest->status === 'Pending' && $remainingQuantity > 0 && auth()->user()->can('unrwa_requests.fulfill') && auth()->user()->can('checkout', \App\Models\Asset::class))
                     <a href="{{ route('unrwa.requests.fulfill', $assetRequest->id) }}" class="btn btn-success">
                         <i class="fas fa-check" aria-hidden="true"></i> {{ trans('general.unrwa_fulfill_request', ['id' => $assetRequest->id]) }}
                     </a>
@@ -155,9 +155,7 @@
                                         </td>
                                         <td>
                                             @if($asset->checkoutLog)
-                                                <a href="{{ route('hardware.loadnote', $asset->checkoutLog->id) }}" target="_blank" rel="noopener" class="btn btn-default btn-xs" data-toggle="tooltip" title="{{ trans('general.unrwa_print_load_note') }}" aria-label="{{ trans('general.unrwa_print_request_load_note', ['id' => $assetRequest->id]) }}">
-                                                    <i class="fas fa-print" aria-hidden="true"></i>
-                                                </a>
+                                                @can('load_notes.print')<a href="{{ route('hardware.loadnote', $asset->checkoutLog->id) }}" target="_blank" rel="noopener" class="btn btn-default btn-xs" data-toggle="tooltip" title="{{ trans('general.unrwa_print_load_note') }}" aria-label="{{ trans('general.unrwa_print_request_load_note', ['id' => $assetRequest->id]) }}"><i class="fas fa-print" aria-hidden="true"></i></a>@endcan
                                             @else
                                                 {{ trans('general.unrwa_request_no_value') }}
                                             @endif

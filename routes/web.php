@@ -937,13 +937,11 @@ Route::middleware(['auth'])->get(
     ->breadcrumbs(fn (Trail $trail) => $trail->push('Home', route('home'))
     );
 Route::get('inventory/dashboard', [InventoryDashboardController::class, 'index'])
-    ->middleware('auth')
+    ->middleware(['auth', 'can:inventory_dashboard.view'])
     ->name('inventory.dashboard')
     ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('general.inventory_dashboard'), route('inventory.dashboard')));
-Route::get('hardware/load-note/{logId}', [\App\Http\Controllers\Assets\AssetCheckoutController::class, 'printLoadNote'])->name('hardware.loadnote');
-Route::get('hardware/{assetId}/load-note/latest', [\App\Http\Controllers\Assets\AssetCheckoutController::class, 'printLatestLoadNote'])->name('hardware.loadnote.latest');
 // ====== UNRWA Custom Asset Requests ======
-Route::group(['middleware' => ['auth', 'can:unrwa_requests.manage']], function () {
+Route::group(['middleware' => ['auth', 'can:unrwa_requests.view']], function () {
     Route::get('unrwa-requests/manage', [\App\Http\Controllers\UnrwaRequestController::class, 'index'])
         ->name('unrwa.requests.manage')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('general.unrwa_manage_requests'), route('unrwa.requests.manage')));
@@ -953,13 +951,13 @@ Route::group(['middleware' => ['auth', 'can:unrwa_requests.manage']], function (
             trans('general.unrwa_request_detail_breadcrumb', ['id' => request()->route('id')]),
             route('unrwa.requests.show', request()->route('id'))
         ));
-    Route::get('unrwa-requests/{id}/fulfill', [\App\Http\Controllers\UnrwaRequestController::class, 'fulfill'])->name('unrwa.requests.fulfill');
-    Route::post('unrwa-requests/bulk-fulfill', [\App\Http\Controllers\UnrwaRequestController::class, 'bulkFulfill'])->name('unrwa.requests.bulk-fulfill'); 
-    Route::post('unrwa-requests/fulfill-assets', [\App\Http\Controllers\Assets\BulkAssetsController::class, 'storeCheckout'])->name('unrwa.requests.fulfill-assets');
-    Route::post('unrwa-requests/{id}/update', [\App\Http\Controllers\UnrwaRequestController::class, 'update'])->name('unrwa.requests.update');
-    Route::post('unrwa-requests/{id}/cancel', [\App\Http\Controllers\UnrwaRequestController::class, 'cancel'])->name('unrwa.requests.cancel');
+    Route::get('unrwa-requests/{id}/fulfill', [\App\Http\Controllers\UnrwaRequestController::class, 'fulfill'])->middleware('can:unrwa_requests.fulfill')->name('unrwa.requests.fulfill');
+    Route::post('unrwa-requests/bulk-fulfill', [\App\Http\Controllers\UnrwaRequestController::class, 'bulkFulfill'])->middleware('can:unrwa_requests.fulfill')->name('unrwa.requests.bulk-fulfill');
+    Route::post('unrwa-requests/fulfill-assets', [\App\Http\Controllers\Assets\BulkAssetsController::class, 'storeCheckout'])->middleware('can:unrwa_requests.fulfill')->name('unrwa.requests.fulfill-assets');
+    Route::post('unrwa-requests/{id}/update', [\App\Http\Controllers\UnrwaRequestController::class, 'update'])->middleware('can:unrwa_requests.edit')->name('unrwa.requests.update');
+    Route::post('unrwa-requests/{id}/cancel', [\App\Http\Controllers\UnrwaRequestController::class, 'cancel'])->middleware('can:unrwa_requests.cancel')->name('unrwa.requests.cancel');
 });
-Route::group(['middleware' => ['auth']], function () {
+Route::group(['middleware' => ['auth', 'can:unrwa_requests.submit']], function () {
     Route::get('unrwa-requests', [\App\Http\Controllers\UnrwaRequestController::class, 'create'])->name('unrwa.requests.create');
     Route::post('unrwa-requests', [\App\Http\Controllers\UnrwaRequestController::class, 'store'])->name('unrwa.requests.store');
 });
@@ -967,8 +965,19 @@ Route::group(['middleware' => ['auth']], function () {
 Route::prefix('cmdb')->name('cmdb.')->middleware(['auth'])->group(function () {
     Route::group(['middleware' => ['can:cmdb.view']], function () {
         Route::get('types', [\App\Http\Controllers\CmdbController::class, 'indexTypes'])->name('types.index');
+        Route::get('types/{id}', [\App\Http\Controllers\CmdbController::class, 'showType'])->whereNumber('id')->name('types.show');
         Route::get('objects', [\App\Http\Controllers\CmdbController::class, 'indexObjects'])->name('objects.index');
+        Route::get('objects/{id}', [\App\Http\Controllers\CmdbController::class, 'showObject'])->whereNumber('id')->name('objects.show');
         Route::get('objects/download-file/{id}', [\App\Http\Controllers\CmdbController::class, 'downloadFile'])->name('objects.download-file');
+        Route::get('reports', [\App\Http\Controllers\CmdbReportsController::class, 'index'])
+            ->name('reports')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+                ->push(trans('general.cmdb_report'), route('cmdb.reports')));
+        Route::get('reports/export', [\App\Http\Controllers\CmdbReportsController::class, 'export'])
+            ->middleware('can:reports.export')
+            ->name('reports.export')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
+                ->push(trans('general.cmdb_report'), route('cmdb.reports')));
     });
     Route::group(['middleware' => ['can:cmdb.create']], function () {
         Route::get('types/create', [\App\Http\Controllers\CmdbController::class, 'createType'])->name('types.create');

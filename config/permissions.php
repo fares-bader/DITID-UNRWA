@@ -29,9 +29,43 @@ return [
         ],
     ],
 
+    'Import Permissions' => [
+        ['permission' => 'imports.assets', 'display' => true],
+        ['permission' => 'imports.asset_history', 'display' => true],
+        ['permission' => 'imports.asset_models', 'display' => true],
+        ['permission' => 'imports.accessories', 'display' => true],
+        ['permission' => 'imports.components', 'display' => true],
+        ['permission' => 'imports.consumables', 'display' => true],
+        ['permission' => 'imports.licenses', 'display' => true],
+        ['permission' => 'imports.users', 'display' => true],
+        ['permission' => 'imports.locations', 'display' => true],
+        ['permission' => 'imports.suppliers', 'display' => true],
+        ['permission' => 'imports.manufacturers', 'display' => true],
+        ['permission' => 'imports.categories', 'display' => true],
+        ['permission' => 'imports.departments', 'display' => true],
+        ['permission' => 'imports.custom_fields', 'display' => true],
+        ['permission' => 'imports.fieldsets', 'display' => true],
+    ],
+
     'Reports' => [
         [
             'permission' => 'reports.view',
+            'display' => true,
+        ],
+        [
+            'permission' => 'reports.export',
+            'display' => true,
+        ],
+        [
+            'permission' => 'reports.templates.manage',
+            'display' => true,
+        ],
+        [
+            'permission' => 'reports.acceptance.manage',
+            'display' => true,
+        ],
+        [
+            'permission' => 'activity.view',
             'display' => true,
         ],
     ],
@@ -53,11 +87,6 @@ return [
             'permission' => 'assets.delete',
             'display' => true,
         ],
-        [
-            'permission' => 'assets.checkout',
-            'display' => false,
-        ],
-
         [
             'permission' => 'assets.checkin',
             'display' => true,
@@ -515,7 +544,67 @@ return [
         ],
     ],
 
+    'Maintenance Types' => [
+        [
+            'permission' => 'maintenances.view',
+            'display' => true,
+        ],
+        [
+            'permission' => 'maintenances.create',
+            'display' => true,
+        ],
+        [
+            'permission' => 'maintenances.edit',
+            'display' => true,
+        ],
+        [
+            'permission' => 'maintenances.delete',
+            'display' => true,
+        ],
+    ],
+
+    'Inventory Dashboard' => [
+        [
+            'permission' => 'inventory_dashboard.view',
+            'display' => true,
+        ],
+    ],
+
+    'Load Notes' => [
+        [
+            'permission' => 'load_notes.print',
+            'display' => true,
+        ],
+    ],
+
+    'Check-in Receipts' => [
+        [
+            'permission' => 'checkin_receipts.print',
+            'display' => true,
+        ],
+    ],
+
     'UNRWA Requests' => [
+        [
+            'permission' => 'unrwa_requests.view',
+            'display' => true,
+        ],
+        [
+            'permission' => 'unrwa_requests.submit',
+            'display' => true,
+        ],
+        [
+            'permission' => 'unrwa_requests.fulfill',
+            'display' => true,
+        ],
+        [
+            'permission' => 'unrwa_requests.edit',
+            'display' => true,
+        ],
+        [
+            'permission' => 'unrwa_requests.cancel',
+            'display' => true,
+        ],
         [
             'permission' => 'unrwa_requests.manage',
             'display' => true,
@@ -525,6 +614,18 @@ return [
     'Document Center' => [
         [
             'permission' => 'document_center.view',
+            'display' => true,
+        ],
+        [
+            'permission' => 'document_center.print',
+            'display' => true,
+        ],
+        [
+            'permission' => 'document_center.upload_signed',
+            'display' => true,
+        ],
+        [
+            'permission' => 'document_center.download_signed',
             'display' => true,
         ],
     ],

@@ -134,4 +134,131 @@ class PermissionsFormPreCheckTest extends TestCase
         $this->assertRadioChecked($html, 'reports_allow', false, 'user edit with no reports permission set');
         $this->assertRadioChecked($html, 'reports_deny', false, 'user edit with no reports permission set');
     }
+
+    public function test_granular_permissions_are_available_in_user_and_group_forms()
+    {
+        $admin = User::factory()->superuser()->create();
+        $target = User::factory()->create();
+        $group = Group::factory()->create([
+            'permissions' => json_encode([]),
+        ]);
+        $permissionNames = [
+            'load_notes.print',
+            'checkin_receipts.print',
+            'document_center.print',
+            'document_center.upload_signed',
+            'document_center.download_signed',
+            'unrwa_requests.submit',
+            'unrwa_requests.fulfill',
+            'unrwa_requests.edit',
+            'unrwa_requests.cancel',
+            'inventory_dashboard.view',
+            'reports.export',
+            'reports.templates.manage',
+            'reports.acceptance.manage',
+            'activity.view',
+            'maintenances.create',
+            'licenses.keys',
+            'imports.asset_models',
+            'imports.categories',
+            'imports.departments',
+            'imports.locations',
+            'imports.manufacturers',
+            'imports.suppliers',
+            'imports.custom_fields',
+            'imports.fieldsets',
+        ];
+
+        $userForm = $this->actingAs($admin)
+            ->get(route('users.edit', $target))
+            ->assertOk();
+
+        foreach ($permissionNames as $permissionName) {
+            $userForm->assertSee('name="permission['.$permissionName.']"', false);
+        }
+
+        $groupForm = $this->actingAs($admin)
+            ->get(route('groups.edit', $group))
+            ->assertOk();
+
+        foreach ($permissionNames as $permissionName) {
+            $groupForm->assertSee('name="permission['.$permissionName.']"', false);
+        }
+    }
+
+    public function test_single_permission_sections_use_the_permission_key_for_allow_inherit_and_deny()
+    {
+        $admin = User::factory()->superuser()->create();
+        $target = User::factory()->create([
+            'permissions' => json_encode(['load_notes.print' => '1']),
+        ]);
+        $group = Group::factory()->create([
+            'permissions' => json_encode(['inventory_dashboard.view' => '-1']),
+        ]);
+
+        $userHtml = $this->actingAs($admin)
+            ->get(route('users.edit', $target))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertRadioChecked($userHtml, 'load-notes_allow', true, 'user edit with load_notes.print allowed');
+        $this->assertRadioChecked($userHtml, 'load-notes_inherit', false, 'user edit with load_notes.print allowed');
+        $this->assertRadioChecked($userHtml, 'load-notes_deny', false, 'user edit with load_notes.print allowed');
+
+        $groupHtml = $this->actingAs($admin)
+            ->get(route('groups.edit', $group))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertRadioChecked($groupHtml, 'inventory-dashboard_deny', true, 'group edit with inventory_dashboard.view denied');
+        $this->assertRadioChecked($groupHtml, 'inventory-dashboard_allow', false, 'group edit with inventory_dashboard.view denied');
+    }
+
+    public function test_granular_permission_allow_and_deny_choices_are_saved_for_groups()
+    {
+        $admin = User::factory()->superuser()->create();
+        $group = Group::factory()->create([
+            'permissions' => json_encode([
+                'load_notes.print' => '1',
+                'inventory_dashboard.view' => '0',
+                'imports.categories' => '0',
+            ]),
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('groups.update', $group), [
+                'name' => $group->name,
+                'notes' => $group->notes,
+                'permission' => [
+                    'load_notes.print' => '-1',
+                    'inventory_dashboard.view' => '1',
+                    'imports.categories' => '-1',
+                ],
+            ])
+            ->assertRedirect(route('groups.index'));
+
+        $savedPermissions = $group->fresh()->decodePermissions();
+        $this->assertSame(-1, $savedPermissions['load_notes.print']);
+        $this->assertSame(1, $savedPermissions['inventory_dashboard.view']);
+        $this->assertSame(-1, $savedPermissions['imports.categories']);
+    }
+
+    public function test_sensitive_print_routes_and_inventory_dashboard_require_their_permissions()
+    {
+        $this->get(route('hardware.loadnote', 1))
+            ->assertRedirect(route('login'));
+
+        $user = User::factory()->create();
+        $this->actingAs($user)
+            ->get(route('hardware.loadnote', 1))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->get(route('hardware.checkin_receipt', 1))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->get(route('inventory.dashboard'))
+            ->assertForbidden();
+    }
 }

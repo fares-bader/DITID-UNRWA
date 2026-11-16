@@ -59,6 +59,7 @@
             </div>
         </form>
 
+        @can('document_center.print')
         <form id="combinedLoadNoteForm" method="POST" action="{{ route('document.center.load-note.combined') }}">
             @csrf
             <input type="hidden" name="target_user_id" value="{{ $filters['target_user_id'] ?? '' }}">
@@ -93,6 +94,7 @@
             @error('log_ids')<div class="alert alert-danger">{{ $message }}</div>@enderror
             @error('target_user_id')<div class="alert alert-warning">{{ $message }}</div>@enderror
         </form>
+        @endcan
 
         @if($groupedLogs->isEmpty())
             <div class="callout callout-info" role="status">
@@ -195,22 +197,22 @@
                             <td style="vertical-align: middle; text-align:center;">
                                 <div class="btn-group">
                                     <!-- Print Button -->
-                                    @if($isCheckout)
+                                    @if($isCheckout && auth()->user()->can('load_notes.print'))
                                         <a href="{{ url('/hardware/load-note/' . $first->id) }}" class="btn btn-sm btn-info" target="_blank" rel="noopener" data-tooltip="true" title="Print Original Note" aria-label="Print Original Note">
                                             <i class="fas fa-print"></i>
                                         </a>
-                                    @else
+                                    @elseif(!$isCheckout && auth()->user()->can('checkin_receipts.print'))
                                         <a href="{{ url('/hardware/checkin-receipt/' . $first->id) }}" class="btn btn-sm btn-primary" target="_blank" rel="noopener" data-tooltip="true" title="Print Original Receipt" aria-label="Print Original Receipt">
                                             <i class="fas fa-print"></i>
                                         </a>
                                     @endif
 
                                     <!-- SharePoint Signed Note Buttons -->
-                                    @if($first->signed_note_path)
+                                    @if($first->signed_note_path && auth()->user()->can('document_center.download_signed'))
                                         <a href="{{ route('document.center.download-signed', $first->id) }}" class="btn btn-sm btn-success" data-tooltip="true" title="View Signed Note (SharePoint)" aria-label="View Signed Note (SharePoint)" target="_blank" rel="noopener">
                                             <i class="fab fa-microsoft"></i>
                                         </a>
-                                    @else
+                                    @elseif(!$first->signed_note_path && auth()->user()->can('document_center.upload_signed'))
                                         <button type="button" class="btn btn-sm btn-default" data-toggle="modal" data-target="#uploadSignedModal" data-logid="{{ $first->id }}" title="Upload Signed Note" aria-label="Upload Signed Note">
                                             <i class="fas fa-cloud-upload-alt text-muted"></i>
                                         </button>
@@ -227,6 +229,7 @@
 </x-container>
 
 <!-- ====== UNRWA: Upload Signed Note Modal ====== -->
+@can('document_center.upload_signed')
 <div class="modal fade" id="uploadSignedModal" tabindex="-1" role="dialog">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -255,6 +258,7 @@
         </div>
     </div>
 </div>
+@endcan
 <!-- ============================================== -->
 
 @stop

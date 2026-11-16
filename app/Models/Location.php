@@ -35,6 +35,7 @@ class Location extends SnipeModel
 
     protected $rules = [
         'name' => 'required|max:255|unique_undeleted_in_scope:parent_id,company_id',
+        'is_warehouse' => 'boolean',
         'address' => 'max:191|nullable',
         'address2' => 'max:191|nullable',
         'city' => 'max:191|nullable',
@@ -47,6 +48,7 @@ class Location extends SnipeModel
     ];
 
     protected $casts = [
+        'is_warehouse' => 'boolean',
         'parent_id' => 'integer',
         'manager_id' => 'integer',
         'company_id' => 'integer',
@@ -81,6 +83,7 @@ class Location extends SnipeModel
         'currency',
         'manager_id',
         'image',
+        'is_warehouse',
         'company_id',
         'tag_color',
         'notes',

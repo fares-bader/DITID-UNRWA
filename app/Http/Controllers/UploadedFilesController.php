@@ -6,6 +6,7 @@ use App\Helpers\StorageHelper;
 use App\Http\Requests\UploadFileRequest;
 use App\Models\Actionlog;
 use App\Models\Import;
+use App\Importer\ImportTypePermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
@@ -185,6 +186,13 @@ class UploadedFilesController extends Controller
         if ($import = Import::find($import->id)) {
 
             if ((auth()->user()->id != $import->created_by) && (! auth()->user()->isSuperUser())) {
+                return redirect()->back()->with('error', trans('general.file_upload_status.file_not_found'));
+            }
+
+            $gate = $import->import_type !== null
+                ? ImportTypePermissions::gateFor((string) $import->import_type)
+                : null;
+            if ($import->import_type !== null && ($gate === null || ! auth()->user()->can($gate))) {
                 return redirect()->back()->with('error', trans('general.file_upload_status.file_not_found'));
             }
 
