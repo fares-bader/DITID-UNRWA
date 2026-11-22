@@ -54,7 +54,7 @@ class DepartmentPresenter extends Presenter
                 "field" => "parent",
                 "searchable" => false,
                 "sortable" => false,
-                "title" => "Parent Department",
+                "title" => trans('general.parent_department'),
                 "formatter" => "departmentsLinkObjFormatter",
             ], [
                 'field' => 'image',

@@ -172,4 +172,23 @@ class DepartmentsIndexTest extends TestCase
                 ->assertResponseDoesNotContainInRows($otherDepartment);
         }
     }
+
+    public function test_department_index_returns_parent_department()
+    {
+        $actor = User::factory()->superuser()->create();
+        $parent = Department::factory()->create(['name' => 'Parent Department']);
+        $child = Department::factory()->create([
+            'name' => 'Child Department',
+            'parent_id' => $parent->id,
+        ]);
+
+        $row = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.departments.index', ['search' => 'Child Department']))
+            ->assertOk()
+            ->json('rows'))
+            ->firstWhere('id', $child->id);
+
+        $this->assertEquals($parent->id, $row['parent']['id']);
+        $this->assertEquals($parent->name, $row['parent']['name']);
+    }
 }

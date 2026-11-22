@@ -1126,5 +1126,6 @@ return [
     'inventory_type_accessories' => 'Accessories',
     'inventory_type_consumables' => 'Consumables',
     'inventory_type_components' => 'Components',
+    'parent_department' => 'Parent department',
     // ============================================
 ];

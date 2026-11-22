@@ -45,6 +45,11 @@ class DepartmentsTransformer
                     'name' => e($department->location->name),
                     'tag_color' => $department->location->tag_color ? e($department->location->tag_color) : null,
                 ] : null,
+                'parent' => ($department->parent) ? [
+                    'id' => (int) $department->parent->id,
+                    'name' => e($department->parent->name),
+                    'tag_color' => $department->parent->tag_color ? e($department->parent->tag_color) : null,
+                ] : null,
                 'users_count' => (int) ($department->users_count),
                 'tag_color' => $department->tag_color ? e($department->tag_color) : null,
                 'notes' => Helper::parseEscapedMarkedownInline($department->notes),
