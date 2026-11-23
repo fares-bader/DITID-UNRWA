@@ -18,6 +18,16 @@
         <x-page-column class="col-md-9 main-panel">
             <x-tabs>
                 <x-slot:tabnav>
+                    @if ($category->children()->exists())
+                        <x-tabs.nav-item
+                            name="child_categories"
+                            icon="fa-solid fa-sitemap fa-fw"
+                            label="{{ trans('general.child_categories') }}"
+                            count="{{ $category->children()->count() }}"
+                            tooltip="{{ trans('general.child_categories') }}"
+                        />
+                    @endif
+
                     {{-- Method-style ->blah()->count() so we issue a
                              SELECT count(*) instead of hydrating the full
                              collection just to read its size. --}}
@@ -39,6 +49,16 @@
                 </x-slot:tabnav>
 
                 <x-slot:tabpanes>
+                    @if ($category->children()->exists())
+                        <x-tabs.pane name="child_categories">
+                            <x-table
+                                name="child_categories"
+                                :presenter="\App\Presenters\CategoryPresenter::dataTableLayout()"
+                                :api_url="route('api.categories.index', ['parent_id' => $category->id])"
+                                show_column_search="false"
+                            />
+                        </x-tabs.pane>
+                    @endif
 
                     <!-- start assets tab pane -->
                     @if ($category->category_type=='asset')
@@ -97,6 +117,15 @@
     <x-page-column class="col-md-3">
 
         <x-box class="side-box expanded">
+            @if ($category->parent)
+                <div style="padding: 15px; border-bottom: 1px solid #f4f4f4; text-align: center;">
+                    <span class="text-muted"><i class="fa-solid fa-sitemap"></i> {{ trans('general.parent_category') }}:</span><br>
+                    <strong style="font-size: 15px;">
+                        <a href="{{ route('categories.show', $category->parent->id) }}">{{ $category->parent->name }}</a>
+                    </strong>
+                </div>
+            @endif
+
             <x-info-panel :infoPanelObj="$category" img_path="{{ app('categories_upload_url') }}">
 
                 <x-slot:buttons>

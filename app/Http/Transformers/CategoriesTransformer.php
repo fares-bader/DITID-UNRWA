@@ -53,7 +53,11 @@ if ($category) {
                 'category_type' => Helper::categoryTypeList($category->category_type),
                 
                 // ====== UNRWA Customization: Parent Category ======
-                'parent' => ($category->parent) ? e($category->parent->name) : '-',
+                'parent' => ($category->parent) ? [
+                    'id' => (int) $category->parent->id,
+                    'name' => e($category->parent->name),
+                    'tag_color' => $category->parent->tag_color ? e($category->parent->tag_color) : null,
+                ] : null,
                 // ==================================================
 
                 'has_eula' => ($category->eula_text) ? true : false,

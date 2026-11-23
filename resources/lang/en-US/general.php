@@ -839,7 +839,7 @@ return [
     'set_password' => 'Set a Password',
     'upload_deleted' => 'Upload Deleted',
     'child_locations' => 'Child Locations',
-    'child_departments' => 'Child Departments',
+    'child_categories' => 'Child Categories',
     'append' => 'Append',
     'optional' => 'OPTIONAL',
     'audit_by_field' => 'Audit by Field',
@@ -847,6 +847,11 @@ return [
     'checkin_by_field' => 'Check in by Field',
     'checkin_by_field_help' => 'Checking in by scanning serial numbers is only an available option if serial numbers are required to be unique in the Admin Settings.',
     'audit_key' => 'Asset',
+    'parent_category' => 'Parent Category',
+    'parent_location' => 'Parent Location',
+    'parent_department' => 'Parent Department',
+    'parent_field' => 'Parent Field',
+    'parent_company' => 'Parent Company',
 
     // Add form placeholders here
     'placeholders' => [

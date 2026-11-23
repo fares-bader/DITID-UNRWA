@@ -66,7 +66,7 @@ class CategoriesController extends Controller
             'use_default_eula',
             'categories.parent_id',
         ])
-            ->with('adminuser')
+            ->with(['adminuser', 'parent'])
             ->withCount('accessories as accessories_count', 'consumables as consumables_count', 'components as components_count', 'licenses as licenses_count', 'models as models_count');
 
         // This invokes the Searchable model trait scopeTextSearch and will handle input by search or by advanced search filter
@@ -117,6 +117,10 @@ class CategoriesController extends Controller
 
         if ($request->filled('updated_at')) {
             $categories->where('updated_at', '=', $request->input('updated_at'));
+        }
+
+        if ($request->filled('parent_id')) {
+            $categories->where('categories.parent_id', '=', $request->input('parent_id'));
         }
 
         // Make sure the offset and limit are actually integers and do not exceed system limits

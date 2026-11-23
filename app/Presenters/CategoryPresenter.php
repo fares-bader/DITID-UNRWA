@@ -62,8 +62,9 @@ class CategoryPresenter extends Presenter
                 'scope' => 'col',
                 'searchable' => false,
                 'sortable' => false,
-                'title' => 'Parent Category',
+                'title' => trans('general.parent_category'),
                 'visible' => true,
+                'formatter' => 'categoriesLinkObjFormatter',
                 // =========================================================
             ],[
                 'field' => 'item_count',

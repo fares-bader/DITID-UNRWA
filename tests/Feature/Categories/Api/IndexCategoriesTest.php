@@ -125,4 +125,40 @@ class IndexCategoriesTest extends TestCase
             ->assertJsonPath('rows.0.id', $withEula->id)
             ->assertJsonPath('rows.1.id', $withoutEula->id);
     }
+
+    public function test_category_index_filters_by_parent_category()
+    {
+        $actor = User::factory()->superuser()->create();
+        $parent = Category::factory()->create(['name' => 'Parent Category']);
+        $child = Category::factory()->create([
+            'name' => 'Child Category',
+            'parent_id' => $parent->id,
+        ]);
+        $other = Category::factory()->create(['name' => 'Other Category']);
+
+        $this->actingAsForApi($actor)
+            ->getJson(route('api.categories.index', ['parent_id' => $parent->id]))
+            ->assertOk()
+            ->assertJsonFragment(['id' => $child->id])
+            ->assertJsonMissing(['id' => $other->id]);
+    }
+
+    public function test_category_index_returns_parent_category_object()
+    {
+        $actor = User::factory()->superuser()->create();
+        $parent = Category::factory()->create(['name' => 'Parent Category']);
+        $child = Category::factory()->create([
+            'name' => 'Child Category',
+            'parent_id' => $parent->id,
+        ]);
+
+        $row = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.categories.index', ['search' => 'Child Category']))
+            ->assertOk()
+            ->json('rows'))
+            ->firstWhere('id', $child->id);
+
+        $this->assertEquals($parent->id, $row['parent']['id']);
+        $this->assertEquals($parent->name, $row['parent']['name']);
+    }
 }
