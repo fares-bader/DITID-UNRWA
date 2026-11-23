@@ -191,4 +191,21 @@ class DepartmentsIndexTest extends TestCase
         $this->assertEquals($parent->id, $row['parent']['id']);
         $this->assertEquals($parent->name, $row['parent']['name']);
     }
+
+    public function test_department_index_filters_by_parent_department()
+    {
+        $actor = User::factory()->superuser()->create();
+        $parent = Department::factory()->create(['name' => 'Parent Department']);
+        $child = Department::factory()->create([
+            'name' => 'Child Department',
+            'parent_id' => $parent->id,
+        ]);
+        $other = Department::factory()->create(['name' => 'Other Department']);
+
+        $this->actingAsForApi($actor)
+            ->getJson(route('api.departments.index', ['parent_id' => $parent->id]))
+            ->assertOk()
+            ->assertJsonFragment(['id' => $child->id])
+            ->assertJsonMissing(['id' => $other->id]);
+    }
 }

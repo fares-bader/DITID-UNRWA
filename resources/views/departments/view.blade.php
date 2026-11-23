@@ -18,6 +18,15 @@
         <x-page-column class="col-md-9 main-panel">
             <x-tabs>
                 <x-slot:tabnav>
+                    @if ($department->children()->exists())
+                        <x-tabs.nav-item
+                            name="child_departments"
+                            icon="fa-solid fa-sitemap fa-fw"
+                            label="{{ trans('general.child_departments') }}"
+                            count="{{ $department->children()->count() }}"
+                            tooltip="{{ trans('general.child_departments') }}"
+                        />
+                    @endif
                     <x-tabs.user-tab count="{{ $department->users->count() }}"/>
                     <x-tabs.files-tab :item="$department" count="{{ $department->uploads()->count() }}"/>
                     <x-tabs.upload-tab :item="$department"/>
@@ -35,6 +44,19 @@
                         <x-table.files object_type="departments" :object="$department"/>
                     </x-tabs.pane>
                     <!-- end files tab pane -->
+
+                    <!-- start child departments tab pane -->
+                    @if ($department->children()->exists())
+                        <x-tabs.pane name="child_departments">
+                            <x-table
+                                name="child_departments"
+                                :presenter="\App\Presenters\DepartmentPresenter::dataTableLayout()"
+                                :api_url="route('api.departments.index', ['parent_id' => $department->id])"
+                                show_column_search="false"
+                            />
+                        </x-tabs.pane>
+                    @endif
+                    <!-- end child departments tab pane -->
 
                 </x-slot:tabpanes>
 

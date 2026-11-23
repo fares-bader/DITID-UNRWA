@@ -66,6 +66,10 @@ class DepartmentsController extends Controller
             $departments->where('departments.location_id', '=', $request->input('location_id'));
         }
 
+        if ($request->filled('parent_id')) {
+            $departments->where('departments.parent_id', '=', $request->input('parent_id'));
+        }
+
         if ($request->filled('tag_color')) {
             $departments->where('departments.tag_color', '=', $request->input('tag_color'));
         }
