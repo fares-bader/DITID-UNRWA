@@ -318,7 +318,7 @@
                                     by {{ $singleLog->adminuser?->display_name ?? '—' }}<br>
                                 @endif
                                 @if($singleLog->item_type === \App\Models\Asset::class)
-                                    Asset Tag: {{ $item->asset_tag ?? '-' }}
+                                    Serial: {{ $item->serial ?? '-' }}
                                 @elseif($singleLog->item_type === \App\Models\Consumable::class)
                                     Item No: {{ $item->item_no ?? '-' }}
                                 @elseif($singleLog->item_type === \App\Models\Accessory::class)
@@ -341,7 +341,7 @@
                             @endif
                         </td>
                         <td style="font-weight: bold;">{{ $unit }}</td>
-                        <td style="font-weight: bold; font-size: 12px;">1</td>
+                        <td style="font-weight: bold; font-size: 12px;">{{ (int) ($singleLog->quantity ?? 1) }}</td>
                         <td style="font-size: 11px; text-align: right; padding-right: 5px;">{{ $singleLog->note ?? '-' }}</td>
                     </tr>
                 @endforeach

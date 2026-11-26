@@ -75,6 +75,7 @@ class CategoriesController extends Controller
         $category->checkin_email = $request->input('checkin_email', '0');
         $category->tag_color = $request->input('tag_color');
         $category->notes = $request->input('notes');
+        $category->parent_id = $request->filled('parent_id') ? $request->input('parent_id') : null;
         $category->created_by = auth()->id();
 
         $category = $request->handleImages($category);

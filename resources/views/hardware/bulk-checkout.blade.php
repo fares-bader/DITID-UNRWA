@@ -56,6 +56,38 @@
 
 
                     <!-- ============================================== -->
+                    <!-- SECTION 1B: OTHER CHECKOUT ITEMS -->
+                    <!-- ============================================== -->
+                    <fieldset class="unrwa-fieldset">
+                        <legend class="unrwa-legend"><i class="fas fa-cubes text-primary"></i> Selected Accessories / Consumables / Components / Licenses</legend>
+
+                        @foreach ([
+                            'accessories' => ['label' => 'Accessories', 'endpoint' => 'accessories', 'placeholder' => 'Select Accessories'],
+                            'consumables' => ['label' => 'Consumables', 'endpoint' => 'consumables', 'placeholder' => 'Select Consumables'],
+                            'components' => ['label' => 'Components', 'endpoint' => 'components', 'placeholder' => 'Select Components'],
+                            'licenses' => ['label' => 'Licenses', 'endpoint' => 'licenses', 'placeholder' => 'Select Licenses'],
+                        ] as $itemType => $itemConfig)
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">{{ $itemConfig['label'] }}</label>
+                                <div class="col-md-7">
+                                    <select
+                                        class="js-data-ajax select2 bulk-mixed-item"
+                                        data-endpoint="{{ $itemConfig['endpoint'] }}"
+                                        data-placeholder="{{ $itemConfig['placeholder'] }}"
+                                        data-item-type="{{ $itemType }}"
+                                        name="selected_{{ $itemType }}[]"
+                                        id="selected_{{ $itemType }}"
+                                        multiple
+                                        style="width: 100%"
+                                    ></select>
+                                    <div id="{{ $itemType }}_quantities" class="bulk-item-quantities" style="margin-top: 8px;"></div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </fieldset>
+
+
+                    <!-- ============================================== -->
                     <!-- SECTION 2: ASSIGNMENT DETAILS -->
                     <!-- ============================================== -->
                     <fieldset class="unrwa-fieldset">
@@ -180,4 +212,47 @@
         </x-page-column>
 
     </x-container>
+@stop
+
+@section('moar_scripts')
+<script>
+(function () {
+    'use strict';
+
+    function remainingFromText(text) {
+        var match = String(text || '').match(/Remaining:\s*(\d+)/i);
+        return match ? parseInt(match[1], 10) : null;
+    }
+
+    $('.bulk-mixed-item').on('select2:select select2:unselect change', function () {
+        var $select = $(this);
+        var itemType = $select.data('item-type');
+        var $container = $('#' + itemType + '_quantities');
+        var selected = $select.select2('data') || [];
+
+        $container.empty();
+
+        selected.forEach(function (item) {
+            if (!item.id) {
+                return;
+            }
+
+            var remaining = remainingFromText(item.text);
+            var min = 1;
+            var max = remaining !== null ? remaining : 999999;
+
+            $container.append(
+                '<div class="input-group" style="margin-bottom:6px">' +
+                    '<span class="input-group-addon" style="width:65%; text-align:left; white-space:normal">' +
+                        $('<div>').text(item.text).html() +
+                    '</span>' +
+                    '<input type="number" class="form-control" name="mixed_quantities[' + itemType + '][' + item.id + ']"' +
+                        ' min="' + min + '" max="' + max + '" value="1" required' +
+                        ' aria-label="Quantity for ' + $('<div>').text(item.text).html() + '">' +
+                '</div>'
+            );
+        });
+    });
+})();
+</script>
 @stop

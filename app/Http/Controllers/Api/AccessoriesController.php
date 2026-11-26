@@ -537,13 +537,27 @@ class AccessoriesController extends Controller
         $accessories = Accessory::select([
             'accessories.id',
             'accessories.name',
-        ]);
+            'accessories.qty',
+            'accessories.model_number',
+        ])->withCount('checkouts as checkouts_count');
 
         if ($request->filled('search')) {
             $accessories = $accessories->where('accessories.name', 'LIKE', '%'.$request->input('search').'%');
         }
 
         $accessories = $accessories->orderBy('name', 'ASC')->paginate(50);
+
+        foreach ($accessories as $accessory) {
+            $remaining = $accessory->numRemaining();
+            $details = array_filter([
+                $accessory->name,
+                $accessory->model_number ? 'Model No: '.$accessory->model_number : null,
+                'Remaining: '.$remaining,
+            ]);
+
+            $accessory->use_text = implode(' — ', $details);
+            $accessory->use_disabled = $remaining <= 0;
+        }
 
         return (new SelectlistTransformer)->transformSelectlist($accessories);
     }

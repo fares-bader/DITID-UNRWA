@@ -256,11 +256,15 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
      */
     Route::group(['prefix' => 'components'], function () {
 
-        Route::get('{component}/history',
-            [
-                Api\ComponentsController::class,
-                'history',
-            ]
+        Route::get('selectlist', [
+            Api\ComponentsController::class,
+            'selectlist',
+        ])->name('api.components.selectlist');
+
+        Route::get('{component}/history',[
+            Api\ComponentsController::class,
+            'history',
+        ]
         )->name('api.components.history')->withTrashed();
 
         Route::get('{component}/assets',
@@ -532,7 +536,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
                 Api\AssetsController::class,
                 'checkinbytag',
             ]
-        )->name('api.asset.checkinbytagPath');
+        )->name('api.asset.checkinbytag');
 
         Route::post('checkinbytag',
             [

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Assets;
 
 use App\Events\CheckoutableCheckedIn;
+use App\Events\CheckoutableCheckedOut;
 use App\Events\CheckoutablesCheckedOutInBulk;
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
@@ -10,11 +11,14 @@ use App\Http\Requests\AssetCheckoutRequest;
 use App\Http\Requests\UploadFileRequest;
 use App\Http\Traits\CheckInOutTrait;
 use App\Http\Traits\MigratesLegacyAssetLocations;
+use App\Models\Accessory;
+use App\Models\AccessoryCheckout;
 use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\CheckoutAcceptance;
-use App\Models\Company;
-use App\Models\CustomField;
+use App\Models\Component;
+use App\Models\Consumable;
+use App\Models\License;
 use App\Models\LicenseSeat;
 use App\Models\Location;
 use App\Models\Setting;
@@ -703,13 +707,17 @@ class BulkAssetsController extends Controller
             // so this is the sole source of truth.
             session()->put(['checkout_to_type' => request('checkout_to_type')]);
 
-            if (! is_array($request->input('selected_assets')) || count(array_filter($request->input('selected_assets'))) === 0) {
+            $mixedSelectionsExist = collect(['accessories', 'consumables', 'components', 'licenses'])->contains(function (string $itemType) use ($request) {
+                return is_array($request->input('selected_'.$itemType)) && count(array_filter($request->input('selected_'.$itemType))) > 0;
+            });
+
+            if ((! is_array($request->input('selected_assets')) || count(array_filter($request->input('selected_assets'))) === 0) && ! $mixedSelectionsExist) {
                 return redirect($returnRoute)->withInput()->with('error', trans('admin/hardware/message.checkout.no_assets_selected'));
             }
 
-            $asset_ids = array_filter($request->input('selected_assets'));
+            $asset_ids = array_values(array_filter(array_map('intval', (array) $request->input('selected_assets', []))));
 
-            $assets = Asset::findOrFail($asset_ids);
+            $assets = Asset::findMany($asset_ids);
 
             $unrwaRequests = collect();
             $requestAssetMap = [];
@@ -834,7 +842,10 @@ class BulkAssetsController extends Controller
             $failedAssets = [];
             $checkedOutAssets = collect();
             $remainderOutcomes = [];
-            DB::transaction(function () use ($target, $admin, $checkout_at, $expected_checkin, &$errors, &$failedAssets, &$checkedOutAssets, $assets, $request, $isUnrwaBatch) {
+            $mixedQuantities = is_array($request->input('mixed_quantities')) ? $request->input('mixed_quantities') : [];
+            $mixedLogIds = [];
+            $logIdsToPrint = [];
+            DB::transaction(function () use ($target, $admin, $checkout_at, $expected_checkin, &$errors, &$failedAssets, &$checkedOutAssets, $assets, $request, $isUnrwaBatch, $mixedQuantities, &$mixedLogIds) {
                 foreach ($assets as $asset) {
                     $this->authorize('checkout', $asset);
 
@@ -900,206 +911,314 @@ class BulkAssetsController extends Controller
                         $checkedOutAssets->push($asset);
                     }
                 }
+
+                foreach ($mixedQuantities['accessories'] ?? [] as $accessoryId => $quantity) {
+                    $quantity = (int) $quantity;
+                    $accessory = Accessory::withCount('checkouts as checkouts_count')->whereKey((int) $accessoryId)->lockForUpdate()->first();
+                    if (! $accessory || $quantity < 1 || $accessory->numRemaining() < $quantity) {
+                        $errors['mixed_accessories.'.(int) $accessoryId] = ['Not enough accessory quantity remaining.'];
+                        continue;
+                    }
+                    if (! $accessory->canCheckoutTo($target)) {
+                        $errors['mixed_accessories.'.(int) $accessoryId] = ['Accessory cannot be checked out to this target.'];
+                        continue;
+                    }
+                    for ($i = 0; $i < $quantity; $i++) {
+                        $accessory->checkouts()->create([
+                            'assigned_to' => $target->id,
+                            'assigned_type' => $target::class,
+                            'created_by' => $admin->id,
+                            'note' => $request->input('note'),
+                        ]);
+                    }
+                    event(new CheckoutableCheckedOut($accessory, $target, $admin, $request->input('note'), [], $quantity));
+                    $logId = \App\Models\Actionlog::where('item_id', $accessory->id)->where('item_type', Accessory::class)->where('action_type', 'checkout')->latest('id')->value('id');
+                    if ($logId) {
+                        $mixedLogIds[] = (int) $logId;
+                    }
+                }
+
+                foreach ($mixedQuantities['consumables'] ?? [] as $consumableId => $quantity) {
+                    $quantity = (int) $quantity;
+                    $consumable = Consumable::withCount('users as consumables_users_count')->whereKey((int) $consumableId)->lockForUpdate()->first();
+                    if (! $consumable || $quantity < 1 || ! ($target instanceof User) || $consumable->numRemaining() < $quantity) {
+                        $errors['mixed_consumables.'.(int) $consumableId] = ['Consumables require a user target and enough remaining quantity.'];
+                        continue;
+                    }
+                    if (! $consumable->canCheckoutTo($target)) {
+                        $errors['mixed_consumables.'.(int) $consumableId] = ['Consumable cannot be checked out to this target.'];
+                        continue;
+                    }
+                    for ($i = 0; $i < $quantity; $i++) {
+                        $consumable->users()->attach($target->id, ['created_by' => $admin->id, 'note' => $request->input('note')]);
+                    }
+                    event(new CheckoutableCheckedOut($consumable, $target, $admin, $request->input('note'), [], $quantity));
+                    $logId = \App\Models\Actionlog::where('item_id', $consumable->id)->where('item_type', Consumable::class)->where('action_type', 'checkout')->latest('id')->value('id');
+                    if ($logId) {
+                        $mixedLogIds[] = (int) $logId;
+                    }
+                }
+
+                foreach ($mixedQuantities['components'] ?? [] as $componentId => $quantity) {
+                    $quantity = (int) $quantity;
+                    $component = Component::whereKey((int) $componentId)->lockForUpdate()->first();
+                    $componentTarget = $target instanceof Asset ? $target : $assets->first();
+                    if (! $component || $quantity < 1 || ! $componentTarget || $component->numRemaining() < $quantity) {
+                        $errors['mixed_components.'.(int) $componentId] = ['Components require a selected asset and enough remaining quantity.'];
+                        continue;
+                    }
+                    if (! $component->canCheckoutTo($componentTarget)) {
+                        $errors['mixed_components.'.(int) $componentId] = ['Component cannot be checked out to this asset.'];
+                        continue;
+                    }
+                    $component->assets()->attach($componentTarget->id, [
+                        'created_by' => $admin->id,
+                        'created_at' => now(),
+                        'assigned_qty' => $quantity,
+                        'note' => $request->input('note'),
+                    ]);
+                    event(new CheckoutableCheckedOut($component, $componentTarget, $admin, $request->input('note'), [], $quantity));
+                    $logId = \App\Models\Actionlog::where('item_id', $component->id)->where('item_type', Component::class)->where('action_type', 'checkout')->latest('id')->value('id');
+                    if ($logId) {
+                        $mixedLogIds[] = (int) $logId;
+                    }
+                }
+
+                foreach ($mixedQuantities['licenses'] ?? [] as $licenseId => $quantity) {
+                    $quantity = (int) $quantity;
+                    $license = License::whereKey((int) $licenseId)->lockForUpdate()->first();
+                    if (! $license || $quantity < 1 || $license->numRemaining() < $quantity) {
+                        $errors['mixed_licenses.'.(int) $licenseId] = ['Not enough license seats remaining.'];
+                        continue;
+                    }
+                    if (! ($target instanceof User || $target instanceof Asset)) {
+                        $errors['mixed_licenses.'.(int) $licenseId] = ['Licenses can only be checked out to a user or asset.'];
+                        continue;
+                    }
+                    for ($i = 0; $i < $quantity; $i++) {
+                        $seat = $license->freeSeat(lock: true);
+                        if (! $seat) {
+                            $errors['mixed_licenses.'.(int) $licenseId] = ['No free license seat was available.'];
+                            break;
+                        }
+                        if ($target instanceof Asset) {
+                            $seat->asset_id = $target->id;
+                        } else {
+                            $seat->assigned_to = $target->id;
+                        }
+                        $seat->created_by = $admin->id;
+                        $seat->notes = $request->input('note');
+                        $seat->save();
+                        event(new CheckoutableCheckedOut($seat, $target, $admin, $request->input('note'), [], 1));
+                        $logId = \App\Models\Actionlog::where('item_id', $license->id)->where('item_type', License::class)->where('action_type', 'checkout')->latest('id')->value('id');
+                        if ($logId) {
+                            $mixedLogIds[] = (int) $logId;
+                        }
+                    }
+                }
             });
 
             $assetsToFinalize = $isUnrwaBatch ? $checkedOutAssets : ($errors ? collect() : $assets);
-            if ($assetsToFinalize->isNotEmpty()) {
-                CheckoutablesCheckedOutInBulk::dispatch(
-                    $assetsToFinalize,
-                    $target,
-                    $admin,
-                    $checkout_at,
-                    $expected_checkin,
-                    e($request->get('note')),
-                );
-
-                $logIdsToPrint = []; 
-
-                foreach ($assetsToFinalize as $asset) {
-                    $log = \App\Models\Actionlog::where('item_id', $asset->id)
-                        ->where('item_type', \App\Models\Asset::class)
-                        ->where('action_type', 'checkout')
-                        ->orderBy('id', 'desc')
-                        ->first();
-
-                    if ($log) {
-                        $log->driver_name = $request->input('driver_name');
-                        $log->vehicle_number = $request->input('vehicle_number');
-                        $log->contract_po_number = $request->input('contract_po_number');
-                        $log->save();
-
-                        $logIdsToPrint[] = $log->id;
-                    }
+            if ($assetsToFinalize->isNotEmpty() || $mixedLogIds !== []) {
+                if ($assetsToFinalize->isNotEmpty()) {
+                    CheckoutablesCheckedOutInBulk::dispatch(
+                        $assetsToFinalize,
+                        $target,
+                        $admin,
+                        $checkout_at,
+                        $expected_checkin,
+                        e($request->get('note')),
+                    );
                 }
 
-                $batchId = $isUnrwaBatch ? (string) Str::uuid() : null;
-                if ($isUnrwaBatch) {
-                    foreach ($assetsToFinalize as $asset) {
-                        $requestId = null;
-                        foreach ($requestAssetMap as $mappedRequestId => $mappedIds) {
-                            if (in_array((string) $asset->id, array_map('strval', (array) $mappedIds), true)) {
-                                $requestId = (int) $mappedRequestId;
-                                break;
-                            }
-                        }
-                        $logId = \App\Models\Actionlog::where('item_id', $asset->id)
-                            ->where('item_type', \App\Models\Asset::class)
-                            ->where('action_type', 'checkout')
-                            ->orderByDesc('id')->value('id');
-                        if ($requestId && $logId) {
-                            DB::table('unrwa_asset_request_assets')->insertOrIgnore([
-                                'request_id' => $requestId,
-                                'asset_id' => $asset->id,
-                                'checkout_action_log_id' => $logId,
-                                'batch_id' => $batchId,
-                                'created_at' => now(),
-                                'updated_at' => now(),
-                            ]);
-                        }
-                    }
-
-                    foreach ($unrwaRequests as $unrwaReq) {
-                        $fulfilledAsset = $assetsToFinalize->first(function ($asset) use ($requestAssetMap, $unrwaReq) {
-                            return in_array((string) $asset->id, array_map('strval', (array) ($requestAssetMap[$unrwaReq->id] ?? [])), true);
-                        });
-                        if ($fulfilledAsset && ! $unrwaReq->fulfilled_asset_id) {
-                            $unrwaReq->fulfilled_asset_id = $fulfilledAsset->id;
-                        }
-                        $fulfilledCount = $unrwaReq->fulfilledAssets()->count();
-                        $remainingQuantity = max(0, $unrwaReq->quantity - $fulfilledCount);
-                        $successfulForRequest = $assetsToFinalize->filter(function ($asset) use ($requestAssetMap, $unrwaReq) {
-                            return in_array((string) $asset->id, array_map('strval', (array) ($requestAssetMap[$unrwaReq->id] ?? [])), true);
-                        })->count();
-
-                        if ($remainingQuantity === 0) {
-                            $unrwaReq->status = 'Fulfilled';
-                            $unrwaReq->fulfilled_at = now();
-                        } elseif ($successfulForRequest > 0 && in_array($request->input('remainder_action.'.$unrwaReq->id), ['separate', 'cancel'], true)) {
-                            $remainderAction = $request->input('remainder_action.'.$unrwaReq->id);
-                            $unrwaReq->quantity = $fulfilledCount;
-                            $unrwaReq->status = 'Fulfilled';
-                            $unrwaReq->fulfilled_at = now();
-                            $unrwaReq->save();
-
-                            $followUpRequest = UnrwaAssetRequest::create([
-                                'parent_request_id' => $unrwaReq->id,
-                                'user_id' => $unrwaReq->user_id,
-                                'category_id' => $unrwaReq->category_id,
-                                'model_id' => $unrwaReq->model_id,
-                                'quantity' => $remainingQuantity,
-                                'request_tier' => $unrwaReq->request_tier,
-                                'notes' => $unrwaReq->notes,
-                                'status' => $remainderAction === 'separate' ? 'Pending' : 'Canceled',
-                            ]);
-
-                            $remainderOutcomes[] = [
-                                'request_id' => $unrwaReq->id,
-                                'quantity' => $remainingQuantity,
-                                'action' => $remainderAction,
-                                'follow_up_request_id' => $followUpRequest->id,
-                            ];
-
-                            continue;
-                        }
-                        $unrwaReq->save();
-                    }
+                foreach (array_unique($mixedLogIds) as $mixedLogId) {
+                    $logIdsToPrint[] = (int) $mixedLogId;
                 }
+            }
 
-                if ($request->boolean('send_pdf_email') && !empty($logIdsToPrint)) {
-                    try {
-                        $ccEmail = $request->input('cc_email');
-                        $targetUser = ($target instanceof User) ? $target : null;
-                        
-                        $toEmail = ($targetUser && !empty($targetUser->email)) ? trim($targetUser->email) : null;
-                        $cleanCcEmail = !empty($ccEmail) ? trim($ccEmail) : null;
+            $batchId = $isUnrwaBatch ? (string) Str::uuid() : null;
 
-                        if ($toEmail || $cleanCcEmail) {
-                            $firstLogId = $logIdsToPrint[0];
-                            $logForPdf = \App\Models\Actionlog::with(['item', 'target.department', 'location'])
-                                ->where('id', $firstLogId)
-                                ->first();
+            foreach ($assetsToFinalize as $asset) {
+                $log = \App\Models\Actionlog::where('item_id', $asset->id)
+                    ->where('item_type', \App\Models\Asset::class)
+                    ->where('action_type', 'checkout')
+                    ->latest('id')
+                    ->first();
 
-                            if ($logForPdf) {
-                                $allLogsRaw = \App\Models\Actionlog::with(['item'])
-                                    ->whereIn('id', $logIdsToPrint)->get();
+                if ($log) {
+                    $log->driver_name = $request->input('driver_name');
+                    $log->vehicle_number = $request->input('vehicle_number');
+                    $log->contract_po_number = $request->input('contract_po_number');
+                    $log->save();
 
-                                $allLogs = $allLogsRaw->map(function ($singleLog) {
-                                    if ($singleLog->item_type === \App\Models\Asset::class && $singleLog->item) {
-                                        $singleLog->item->load(['model', 'company']);
-                                    }
-                                    return $singleLog;
-                                });
-
-                                $issuer = \App\Models\User::with('department')->find($logForPdf->created_by);
-
-                                $pdf = app('dompdf.wrapper')->loadView('custom.load-note', [
-                                    'log' => $logForPdf,
-                                    'allLogs' => $allLogs,
-                                    'issuer' => $issuer
-                                ]);
-
-                                \Illuminate\Support\Facades\Mail::send([], [], function ($message) use ($toEmail, $cleanCcEmail, $pdf, $logForPdf, $allLogs) {
-                                    $message->subject('UNRWA Bulk Load Note - ' . ($logForPdf->target->display_name ?? 'Dispatch'));
-
-                                    if (!empty($toEmail)) {
-                                        $message->to($toEmail);
-                                        if (!empty($cleanCcEmail) && strtolower($toEmail) !== strtolower($cleanCcEmail)) {
-                                            $message->cc($cleanCcEmail);
-                                        }
-                                    } elseif (!empty($cleanCcEmail)) {
-                                        $message->to($cleanCcEmail);
-                                    }
-
-                                    $message->html('
-                                        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-                                            <h3 style="color: #0055A4;">UNRWA IT Asset Management</h3>
-                                            <p>Dear ' . ($logForPdf->target->display_name ?? 'Colleague') . ',</p>
-                                            <p>Please find attached the official <strong>Bulk Load Note</strong> for the recent hardware dispatch.</p>
-                                            <p>Total Items Checked Out: <strong style="color:#d9534f;">' . $allLogs->count() . '</strong></p>
-                                            <p dir="rtl" style="text-align: right;">Please find the attached Bulk Load Note for the recent hardware dispatch.</p>
-                                            <hr style="border: 1px solid #eee;">
-                                            <p style="font-size: 11px; color: #777;">This is an automated message generated by the IT Inventory System. Please do not reply.</p>
-                                        </div>
-                                    ');
-
-                                    $message->attachData($pdf->output(), 'UNRWA_Bulk_Load_Note_' . date('Y_m_d') . '.pdf', [
-                                        'mime' => 'application/pdf',
-                                    ]);
-                                });
-                            }
-                        }
-                    } catch (\Exception $e) {
-                        \Illuminate\Support\Facades\Log::error('UNRWA Bulk Email Error: ' . $e->getMessage());
-                    }
+                    $logIdsToPrint[] = $log->id;
                 }
-                // ========================================================
-
             }
 
             if ($isUnrwaBatch) {
-                return redirect($returnRoute)
-                    ->with('unrwa_fulfillment_results', [
-                        'successes' => $assetsToFinalize->pluck('asset_tag')->values()->all(),
-                        'failures' => array_values($failedAssets),
-                        'remainders' => $remainderOutcomes,
-                    ])
-                    ->with('unrwa_load_note_url', isset($logIdsToPrint[0]) ? route('hardware.loadnote', $logIdsToPrint[0]) : null);
+                foreach ($assetsToFinalize as $asset) {
+                    $requestId = null;
+                    foreach ($requestAssetMap as $mappedRequestId => $mappedIds) {
+                        if (in_array((string) $asset->id, array_map('strval', (array) $mappedIds), true)) {
+                            $requestId = (int) $mappedRequestId;
+                            break;
+                        }
+                    }
+                    $logId = \App\Models\Actionlog::where('item_id', $asset->id)
+                        ->where('item_type', \App\Models\Asset::class)
+                        ->where('action_type', 'checkout')
+                        ->orderByDesc('id')->value('id');
+                    if ($requestId && $logId) {
+                        DB::table('unrwa_asset_request_assets')->insertOrIgnore([
+                            'request_id' => $requestId,
+                            'asset_id' => $asset->id,
+                            'checkout_action_log_id' => $logId,
+                            'batch_id' => $batchId,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+
+                foreach ($unrwaRequests as $unrwaReq) {
+                    $fulfilledAsset = $assetsToFinalize->first(function ($asset) use ($requestAssetMap, $unrwaReq) {
+                        return in_array((string) $asset->id, array_map('strval', (array) ($requestAssetMap[$unrwaReq->id] ?? [])), true);
+                    });
+                    if ($fulfilledAsset && ! $unrwaReq->fulfilled_asset_id) {
+                        $unrwaReq->fulfilled_asset_id = $fulfilledAsset->id;
+                    }
+                    $fulfilledCount = $unrwaReq->fulfilledAssets()->count();
+                    $remainingQuantity = max(0, $unrwaReq->quantity - $fulfilledCount);
+                    $successfulForRequest = $assetsToFinalize->filter(function ($asset) use ($requestAssetMap, $unrwaReq) {
+                        return in_array((string) $asset->id, array_map('strval', (array) ($requestAssetMap[$unrwaReq->id] ?? [])), true);
+                    })->count();
+
+                    if ($remainingQuantity === 0) {
+                        $unrwaReq->status = 'Fulfilled';
+                        $unrwaReq->fulfilled_at = now();
+                    } elseif ($successfulForRequest > 0 && in_array($request->input('remainder_action.'.$unrwaReq->id), ['separate', 'cancel'], true)) {
+                        $remainderAction = $request->input('remainder_action.'.$unrwaReq->id);
+                        $unrwaReq->quantity = $fulfilledCount;
+                        $unrwaReq->status = 'Fulfilled';
+                        $unrwaReq->fulfilled_at = now();
+                        $unrwaReq->save();
+
+                        $followUpRequest = UnrwaAssetRequest::create([
+                            'parent_request_id' => $unrwaReq->id,
+                            'user_id' => $unrwaReq->user_id,
+                            'category_id' => $unrwaReq->category_id,
+                            'model_id' => $unrwaReq->model_id,
+                            'quantity' => $remainingQuantity,
+                            'request_tier' => $unrwaReq->request_tier,
+                            'notes' => $unrwaReq->notes,
+                            'status' => $remainderAction === 'separate' ? 'Pending' : 'Canceled',
+                        ]);
+
+                        $remainderOutcomes[] = [
+                            'request_id' => $unrwaReq->id,
+                            'quantity' => $remainingQuantity,
+                            'action' => $remainderAction,
+                            'follow_up_request_id' => $followUpRequest->id,
+                        ];
+
+                        continue;
+                    }
+                    $unrwaReq->save();
+                }
             }
 
-            if (! $errors) {
-                return redirect($request->input('redirect_option') === 'bulk_checkout' ? route('hardware.bulkcheckout.show') : route('hardware.index'))
-                    ->with('success', trans('admin/hardware/message.checkout.success'));
-            }
+            if ($request->boolean('send_pdf_email') && !empty($logIdsToPrint)) {
+                try {
+                    $ccEmail = $request->input('cc_email');
+                    $targetUser = ($target instanceof User) ? $target : null;
+                    
+                    $toEmail = ($targetUser && !empty($targetUser->email)) ? trim($targetUser->email) : null;
+                    $cleanCcEmail = !empty($ccEmail) ? trim($ccEmail) : null;
 
-            // Redirect to the asset management page with error
-            return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count($asset_ids)))->withErrors($errors);
-        } catch (ModelNotFoundException $e) {
-            return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count((array) $request->input('selected_assets'))));
+                    if ($toEmail || $cleanCcEmail) {
+                        $firstLogId = $logIdsToPrint[0];
+                        $logForPdf = \App\Models\Actionlog::with(['item', 'target.department', 'location'])
+                            ->where('id', $firstLogId)
+                            ->first();
+
+                        if ($logForPdf) {
+                            $allLogsRaw = \App\Models\Actionlog::with(['item'])
+                                ->whereIn('id', $logIdsToPrint)->get();
+
+                            $allLogs = $allLogsRaw->map(function ($singleLog) {
+                                if ($singleLog->item_type === \App\Models\Asset::class && $singleLog->item) {
+                                    $singleLog->item->load(['model', 'company']);
+                                }
+                                return $singleLog;
+                            });
+
+                            $issuer = \App\Models\User::with('department')->find($logForPdf->created_by);
+
+                            $pdf = app('dompdf.wrapper')->loadView('custom.load-note', [
+                                'log' => $logForPdf,
+                                'allLogs' => $allLogs,
+                                'issuer' => $issuer
+                            ]);
+
+                            \Illuminate\Support\Facades\Mail::send([], [], function ($message) use ($toEmail, $cleanCcEmail, $pdf, $logForPdf, $allLogs) {
+                                $message->subject('UNRWA Bulk Load Note - ' . ($logForPdf->target->display_name ?? 'Dispatch'));
+
+                                if (!empty($toEmail)) {
+                                    $message->to($toEmail);
+                                    if (!empty($cleanCcEmail) && strtolower($toEmail) !== strtolower($cleanCcEmail)) {
+                                        $message->cc($cleanCcEmail);
+                                    }
+                                } elseif (!empty($cleanCcEmail)) {
+                                    $message->to($cleanCcEmail);
+                                }
+
+                                $message->html('
+                                    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+                                        <h3 style="color: #0055A4;">UNRWA IT Asset Management</h3>
+                                        <p>Dear ' . ($logForPdf->target->display_name ?? 'Colleague') . ',</p>
+                                        <p>Please find attached the official <strong>Bulk Load Note</strong> for the recent hardware dispatch.</p>
+                                        <p>Total Items Checked Out: <strong style="color:#d9534f;">' . $allLogs->count() . '</strong></p>
+                                        <p dir="rtl" style="text-align: right;">Please find the attached Bulk Load Note for the recent hardware dispatch.</p>
+                                        <hr style="border: 1px solid #eee;">
+                                        <p style="font-size: 11px; color: #777;">This is an automated message generated by the IT Inventory System. Please do not reply.</p>
+                                    </div>
+                                ');
+
+                                $message->attachData($pdf->output(), 'UNRWA_Bulk_Load_Note_' . date('Y_m_d') . '.pdf', [
+                                    'mime' => 'application/pdf',
+                                ]);
+                            });
+                        }
+                    }
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error('UNRWA Bulk Email Error: ' . $e->getMessage());
+                }
+            }
+            // ========================================================
+
+        if ($isUnrwaBatch) {
+            return redirect($returnRoute)
+                ->with('unrwa_fulfillment_results', [
+                    'successes' => $assetsToFinalize->pluck('asset_tag')->values()->all(),
+                    'failures' => array_values($failedAssets),
+                    'remainders' => $remainderOutcomes,
+                ])
+                ->with('unrwa_load_note_url', isset($logIdsToPrint[0]) ? route('hardware.loadnote', $logIdsToPrint[0]) : null);
         }
 
-    }
+        if (! $errors) {
+            return redirect($request->input('redirect_option') === 'bulk_checkout' ? route('hardware.bulkcheckout.show') : route('hardware.index'))
+                ->with('success', trans('admin/hardware/message.checkout.success'));
+        }
 
-    /**
+        // Redirect to the asset management page with error
+        return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count($asset_ids)))->withErrors($errors);
+    } catch (ModelNotFoundException $e) {
+        return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count((array) $request->input('selected_assets'))));
+    }
+}
+
+/**
      * Show Bulk Checkin Page
      */
     public function showCheckin(): View

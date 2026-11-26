@@ -80,4 +80,25 @@ class CreateCategoriesTest extends TestCase
         $this->assertFalse(Category::where('name', 'Test Category')->exists());
 
     }
+
+    public function test_can_create_category_with_parent_category()
+    {
+        $parent = Category::factory()->create(['name' => 'Parent Category']);
+
+        $response = $this->actingAsForApi(User::factory()->superuser()->create())
+            ->postJson(route('api.categories.store'), [
+                'name' => 'Child Category',
+                'category_type' => 'asset',
+                'parent_id' => $parent->id,
+            ])
+            ->assertOk()
+            ->assertStatusMessageIs('success')
+            ->json();
+
+        $this->assertEquals($parent->id, $response['payload']['parent_id']);
+        $this->assertDatabaseHas('categories', [
+            'name' => 'Child Category',
+            'parent_id' => $parent->id,
+        ]);
+    }
 }

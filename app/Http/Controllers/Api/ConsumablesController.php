@@ -475,13 +475,27 @@ class ConsumablesController extends Controller
         $consumables = Consumable::select([
             'consumables.id',
             'consumables.name',
-        ]);
+            'consumables.qty',
+            'consumables.model_number',
+        ])->withCount('users as consumables_users_count');
 
         if ($request->filled('search')) {
             $consumables = $consumables->where('consumables.name', 'LIKE', '%'.$request->input('search').'%');
         }
 
         $consumables = $consumables->orderBy('name', 'ASC')->paginate(50);
+
+        foreach ($consumables as $consumable) {
+            $remaining = $consumable->numRemaining();
+            $details = array_filter([
+                $consumable->name,
+                $consumable->model_number ? 'Model No: '.$consumable->model_number : null,
+                'Remaining: '.$remaining,
+            ]);
+
+            $consumable->use_text = implode(' — ', $details);
+            $consumable->use_disabled = $remaining <= 0;
+        }
 
         return (new SelectlistTransformer)->transformSelectlist($consumables);
     }

@@ -476,6 +476,7 @@ class LicensesController extends Controller
         $licenses = License::select([
             'licenses.id',
             'licenses.name',
+            'licenses.seats',
         ]);
 
         if ($request->filled('search')) {
@@ -483,6 +484,12 @@ class LicensesController extends Controller
         }
 
         $licenses = $licenses->orderBy('name', 'ASC')->paginate(50);
+
+        foreach ($licenses as $license) {
+            $remaining = $license->numRemaining();
+            $license->use_text = $license->name.' — Remaining: '.$remaining;
+            $license->use_disabled = $remaining <= 0;
+        }
 
         return (new SelectlistTransformer)->transformSelectlist($licenses);
     }

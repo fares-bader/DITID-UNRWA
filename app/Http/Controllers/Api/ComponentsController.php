@@ -11,6 +11,7 @@ use App\Http\Requests\ImageUploadRequest;
 use App\Http\Traits\HandlesAdjustQuantity;
 use App\Http\Transformers\ActionlogsTransformer;
 use App\Http\Transformers\ComponentsTransformer;
+use App\Http\Transformers\SelectlistTransformer;
 use App\Models\Asset;
 use App\Models\Company;
 use App\Models\Component;
@@ -541,5 +542,35 @@ class ComponentsController extends Controller
         $history = (clone $historyQuery)->skip($offset)->take($limit)->get();
 
         return response()->json((new ActionlogsTransformer)->transformActionlogs($history, $total), 200, ['Content-Type' => 'application/json;charset=utf8'], JSON_UNESCAPED_UNICODE);
+    }
+
+    public function selectlist(Request $request): array
+    {
+        $this->authorize('view.selectlists');
+
+        $components = Component::select('components.*')
+            ->with('category')
+            ->withSum('unconstrainedAssets as sum_unconstrained_assets', 'components_assets.assigned_qty');
+
+        if ($request->filled('search')) {
+            $components->TextSearch($request->input('search'));
+        }
+
+        $components = $components->orderBy('name')->paginate(50);
+
+        foreach ($components as $component) {
+            $remaining = $component->numRemaining();
+            $details = array_filter([
+                $component->name,
+                $component->model_number ? 'Model No: '.$component->model_number : null,
+                $component->category?->name ? 'Category: '.$component->category->name : null,
+                'Remaining: '.$remaining,
+            ]);
+
+            $component->use_text = implode(' — ', $details);
+            $component->use_disabled = $remaining <= 0;
+        }
+
+        return (new SelectlistTransformer)->transformSelectlist($components);
     }
 }

@@ -63,4 +63,23 @@ class CreateCategoriesTest extends TestCase
 
         $this->assertFalse(Category::where('name', 'Test Category')->exists());
     }
+
+    public function test_user_can_create_category_with_parent_category()
+    {
+        $parent = Category::factory()->create(['name' => 'Parent Category']);
+
+        $this->actingAs(User::factory()->superuser()->create())
+            ->post(route('categories.store'), [
+                'name' => 'Child Category',
+                'category_type' => 'asset',
+                'parent_id' => $parent->id,
+            ])
+            ->assertRedirect(route('categories.index'));
+
+        $this->assertDatabaseHas('categories', [
+            'name' => 'Child Category',
+            'category_type' => 'asset',
+            'parent_id' => $parent->id,
+        ]);
+    }
 }

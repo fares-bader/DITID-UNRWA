@@ -613,11 +613,12 @@ class AssetsController extends Controller
             'assets.id',
             'assets.name',
             'assets.asset_tag',
+            'assets.serial',
             'assets.model_id',
             'assets.assigned_to',
             'assets.assigned_type',
             'assets.status_id',
-        ])->with('model', 'status', 'assignedTo')
+        ])->with('model.category', 'status', 'assignedTo')
             ->NotArchived();
 
         // When FMCS is enabled, automatically scope to companies the acting user belongs to.
@@ -670,17 +671,23 @@ class AssetsController extends Controller
         // they may not have a ->name value but we want to display something anyway
         foreach ($assets as $asset) {
 
-            $asset->use_text = $asset->present()->fullName;
+            $assetName = trim((string) ($asset->name ?: $asset->model?->name));
+            $modelName = trim((string) ($asset->model?->name));
+            $categoryName = trim((string) ($asset->model?->category?->name));
+            $modelNumber = trim((string) ($asset->model?->model_number));
+            $assetTag = trim((string) $asset->asset_tag);
+            $serial = trim((string) $asset->serial);
 
-            if (($asset->checkedOutToUser()) && ($asset->assigned)) {
-                $asset->use_text .= ' → '.$asset->assigned->display_name;
-            }
+            $details = array_filter([
+                $assetName,
+                $modelName ? 'Model: '.$modelName : null,
+                $categoryName ? 'Category: '.$categoryName : null,
+                $modelNumber ? 'Model No: '.$modelNumber : null,
+                $assetTag ? 'Tag: '.$assetTag : null,
+                $serial ? 'Serial: '.$serial : null,
+            ]);
 
-            if ($asset->status->getStatuslabelType() == 'pending') {
-                $asset->use_text .= '('.$asset->status->getStatuslabelType().')';
-            }
-
-            $asset->use_image = ($asset->getImageUrl()) ? $asset->getImageUrl() : null;
+            $asset->use_text = implode(' — ', $details);
         }
 
         return (new SelectlistTransformer)->transformSelectlist($assets);
@@ -1825,36 +1832,6 @@ class AssetsController extends Controller
     }
 
     /**
-     * Format an applyAssetAudit() result into the legacy single-asset audit
-     * response body. `payload` here is the audit-specific structure
-     * (asset_tag, audit_by_field, custom_fields, ...) built inside
-     * applyAssetAudit(), NOT the full Asset model.
-     */
-    private function formatSingleAuditResponse(array $result): array
-    {
-        if (! $result['success']) {
-            return Helper::formatStandardApiResponse('error', $result['payload'], $result['errors']);
-        }
-
-        return Helper::formatStandardApiResponse('success', $result['payload'], trans($result['message']));
-    }
-
-    /**
-     * Turn an applyAssetAudit() result into a per-row bulk-envelope entry.
-     */
-    private function buildAuditRowResult(int $id, array $result): array
-    {
-        $formatted = $this->formatSingleAuditResponse($result);
-
-        return [
-            'id' => $id,
-            'status' => $formatted['status'],
-            'messages' => $formatted['messages'],
-            'payload' => $formatted['payload'],
-        ];
-    }
-
-    /**
      * Returns JSON listing of all requestable assets
      *
      * @author [A. Gianotto] [<snipe@snipe.net>]
@@ -1916,7 +1893,7 @@ class AssetsController extends Controller
         switch ($request->input('sort')) {
             case 'model':
                 $assets->OrderModels($order);
-                break;
+                               break;
             case 'model_number':
                 $assets->OrderModelNumber($order);
                 break;

@@ -165,6 +165,7 @@ class CategoriesController extends Controller
         $this->authorize('create', Category::class);
         $category = new Category;
         $category->fill($request->all());
+        $category->parent_id = $request->filled('parent_id') ? $request->input('parent_id') : null;
         $category->created_by = auth()->id();
         $category->category_type = strtolower($request->input('category_type'));
         $category = $request->handleImages($category);
