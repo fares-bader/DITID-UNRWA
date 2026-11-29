@@ -39,7 +39,7 @@ class DepartmentPresenter extends Presenter
                 'switchable' => false,
                 'title' => trans('general.name'),
                 'visible' => true,
-                'formatter' => 'departmentsLinkFormatter',
+                'formatter' => 'departmentHierarchyNameFormatter',
             ], [
                 'field' => 'company',
                 'scope' => 'col',

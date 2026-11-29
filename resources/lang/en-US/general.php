@@ -840,6 +840,7 @@ return [
     'upload_deleted' => 'Upload Deleted',
     'child_locations' => 'Child Locations',
     'child_categories' => 'Child Categories',
+    'child_departments' => 'Child Departments',
     'append' => 'Append',
     'optional' => 'OPTIONAL',
     'audit_by_field' => 'Audit by Field',

@@ -1050,7 +1050,7 @@
                             tableButton.attr('data-tooltip', 'true');
                             tableButton.attr('data-placement', 'auto');
 
-                            // This prevents the slight button jitter on the mouseovees on the dashboard
+                            // This prevents the slight button jitter on the mousevees on the dashboard
                             tableButton.tooltip({container: 'body', title: title});
 
                             // This handles the case where we want a different color button than the default
@@ -2313,7 +2313,6 @@
                 var polymorphicItemFormatterDest = '';
 
 
-
                 if (destination == 'fieldsets') {
                     var polymorphicItemFormatterDest = 'fields/';
                 }
@@ -2361,7 +2360,6 @@
             return '<i class="fa-solid fa-square" style="color: ' + value + ';" aria-hidden="true"></i> ' + value;
         }
     }
-
 
 
 
@@ -2468,7 +2466,7 @@
 
                 
                 actions += '<a href="{{ config('app.url') }}/' + dest + '/' + row.id + '" '
-                    + ' class="actions btn btn-danger btn-sm delete-asset hidden-print" data-tooltip="true"  '
+                    + ' class="actions btn btn-danger btn-sm delete-asset hidden-print" data-tooltip="true" '
                     + ' data-toggle="modal" data-icon="fa-trash"'
                     + ' data-content="{{ trans('general.sure_to_delete') }}: ' + name_for_box + '?" '
                     + ' data-title="{{  trans('general.delete') }}" onClick="return false;">'
@@ -2476,7 +2474,7 @@
             } else {
                 // Do not show the delete button on things that are already deleted
                 if ((row.available_actions) && (row.available_actions.restore != true)) {
-                    actions += '<span data-tooltip="true" title="{{ trans('general.cannot_be_deleted') }}"><a class="btn btn-danger btn-sm delete-asset disabled hidden-print" onClick="return false;"><x-icon type="delete" class="fa-fw" /><span class="sr-only">{{ trans('general.cannot_be_deleted') }}</span></a></span>&nbsp;';
+                    actions += '<span data-tooltip="true" title="{{ trans('general.cannot_be_deleted') }}"><a class="btn btn-danger btn-sm delete-asset disabled" onClick="return false;"><x-icon type="delete" class="fa-fw" /></a></span>&nbsp;';
                 }
 
             }
@@ -2562,12 +2560,17 @@ if (dest === 'hardware' && row.assigned_to) {
                 value.name = value.name + ' (' + value.username + ')';
             }
 
-            // Show as strikethrough if it's been deleted
-            if (value.deleted_at && value.deleted_at != '') {
-                return '<nobr><span class="text-muted" data-tooltip="true" title="{{ trans('general.deleted') }} ' + value.type + '"><del><i class="' + item_icon + ' fa-fw"></i> ' + value.name + '</del></span></nobr>';
+            // Show as strikethrough if it has been archived
+            if (value.archived_at && value.archived_at != '') {
+                return '<nobr><span class="text-muted" data-tooltip="true" title="{{ trans('general.archived') }}"><del><i class="' + item_icon + ' fa-fw" aria-hidden="true"></i> ' + value.name + '</del></span></nobr>';
             }
 
-            return '<nobr><a href="{{ config('app.url') }}/' + item_destination +'/' + value.id + '" data-tooltip="true" title="' + value.type + '"><i class="' + item_icon + ' fa-fw"></i> ' + value.name + '</a></nobr>';
+            // Show as strikethrough if it has been deleted
+            if (value.deleted_at && value.deleted_at != '') {
+                return '<nobr><span class="text-muted" data-tooltip="true" title="{{ trans('general.deleted') }} ' + value.type + '"><del><i class="' + item_icon + ' fa-fw" aria-hidden="true"></i> ' + value.name + '</del></span></nobr>';
+            }
+
+            return '<nobr><a href="{{ config('app.url') }}/' + item_destination +'/' + value.id + '" data-tooltip="true" title="' + value.type + '"><i class="' + item_icon + ' fa-fw" aria-hidden="true"></i> ' + value.name + '</a></nobr>';
 
         } else {
             return '';
@@ -3208,13 +3211,16 @@ if (dest === 'hardware' && row.assigned_to) {
         if ((value) && (value.url) && (value.inlineable)) {
 
             if (value.mediatype == 'image') {
-                return '<a href="' + value.url + '?inline=true" data-toggle="lightbox" data-type="image"><img src="' + value.url + '" style="max-height: {{ $snipeSettings->thumbnail_max_h }}px; width: auto;" class="img-responsive" alt=""></a>';
+                return '<a href="' + value.url + '" data-toggle="lightbox" data-type="image"><img src="' + value.url + '?inline=true" alt="" style="max-width: 100%"></a>';
             } else if (value.mediatype == 'video') {
-                return '<a href="' + value.url + '?inline=true" data-toggle="lightbox" data-type="video"><video style="max-height: {{ $snipeSettings->thumbnail_max_h }}px; width: auto;" class="img-responsive"><source src="' + value.url + '?inline=true"></video></a>';
+                return '<a href="' + value.url + '" data-toggle="lightbox" data-type="video"><video style="max-height: {{ $snipeSettings->thumbnail_max_h }}px; width: auto;" class="img-responsive"><source src="' + value.url + '?inline=true"></video></a>';
             } else if (value.mediatype == 'audio') {
                 return '<audio controls><source src="' + value.url + '?inline=true" type="audio/mp3">Your browser does not support the audio element.</audio>';
+            } else if (value.mediatype == 'pdf') {
+                return '<object height="200" style="width: 100%" type="application/pdf" data="' + row.url + '?inline=true">File cannot be displayed</object>';
+            } else {
+                return '{{ trans('general.preview_not_available') }}';
             }
-            return '{{ trans('general.preview_not_available') }}';
         }
         return '{{ trans('general.preview_not_available') }}';
 
@@ -3243,7 +3249,7 @@ if (dest === 'hardware' && row.assigned_to) {
                 + ' data-target="#dataConfirmModal" class="actions btn btn-danger btn-sm delete-asset" data-tooltip="true"  '
                 + ' data-toggle="modal" data-icon="fa-trash"'
                 + ' data-content="{{ trans('general.file_upload_status.confirm_delete') }}: ' + row.filename + '?" '
-                + ' data-title="{{  trans('general.delete') }}" onClick="return false;" data-icon="fa-trash">'
+                + ' data-title="{{ trans('general.delete') }}" onClick="return false;" data-icon="fa-trash">'
                 + '<x-icon type="delete" /><span class="sr-only">{{ trans('general.delete') }}</span></a>&nbsp;';
         }
     }
@@ -3646,27 +3652,6 @@ if (dest === 'hardware' && row.assigned_to) {
             // (#19484 follow-up: bleed-through above sticky-clone thead).
             var $topScroll = $btWrapper.children('.snipe-top-scrollbar');
 
-            // Sort re-renders can measure momentarily-wrong widths while
-            // bootstrap-table is settling the sticky-header clone and
-            // column widths — .remove()-ing the scrollbar during that
-            // window and then relying on a later post-body event to
-            // recreate it was fragile (#19484: horizontal scrollbar
-            // silently vanishes after a sort). Hide the element instead
-            // when the table currently fits, so the same node survives
-            // and can be re-shown as soon as an overflowing state is
-            // observed again on the next event tick or scroll.
-            if (! overflows) {
-                $topScroll.hide();
-                return;
-            }
-
-            if (! $topScroll.length) {
-                $topScroll = $('<div class="snipe-top-scrollbar" aria-hidden="true"><div class="snipe-top-scrollbar-inner"></div></div>');
-                $primaryContainer.before($topScroll);
-            } else {
-                $topScroll.show();
-            }
-
             // Rebind scroll sync every time. The top scrollbar element
             // persists across bootstrap-table renders, but .fixed-table-body
             // is replaced on every post-body, so any handler we attached to
@@ -3837,8 +3822,168 @@ if (dest === 'hardware' && row.assigned_to) {
         updateTopScrollbar();
     });
 
-    
+    window.departmentHierarchyNameFormatter = function (value, row) {
+        if (!value) return '-';
+        var depth = parseInt(row.hierarchy_depth || 0, 10);
+        var indent = depth ? '<span style="display:inline-block;width:' + (depth * 24) + 'px;text-align:right;color:#888;">└&nbsp;</span>' : '';
+        return indent + '<a href="{{ config('app.url') }}/departments/' + row.id + '">' + $('<div>').text(value).html() + '</a>';
+    };
 
+    window.categoryHierarchyNameFormatter = function (value, row) {
+        if (!value) return '-';
+        var depth = parseInt(row.hierarchy_depth || 0, 10);
+        var indent = depth ? '<span style="display:inline-block;width:' + (depth * 24) + 'px;text-align:right;color:#888;">└&nbsp;</span>' : '';
+        return indent + '<a href="{{ config('app.url') }}/categories/' + row.id + '">' + $('<div>').text(value).html() + '</a>';
+    };
+
+    window.locationHierarchyNameFormatter = function (value, row) {
+        if (!value) return '-';
+        var depth = parseInt(row.hierarchy_depth || 0, 10);
+        var indent = depth ? '<span style="display:inline-block;width:' + (depth * 24) + 'px;text-align:right;color:#888;">└&nbsp;</span>' : '';
+        return indent + '<a href="{{ config('app.url') }}/locations/' + row.id + '">' + $('<div>').text(value).html() + '</a>';
+    };
+
+
+    // ============================================================
+// Hierarchy rows (Categories / Departments / Locations)
+// ============================================================
+window.expandableHierarchyNameFormatter = function (value, row, kind, viewUrl) {
+    if (!value) return '-';
+
+    var depth = parseInt(row._hierarchy_depth || 0, 10);
+    var childrenCount = parseInt(row.children_count || 0, 10);
+    var indent = depth ? '<span style="display:inline-block;width:' + (depth * 20) + 'px"></span>' : '';
+    var toggle;
+
+    if (childrenCount > 0) {
+        var expanded = row._hierarchy_expanded === true;
+        toggle = '<button type="button" class="btn btn-link snipe-hierarchy-toggle" ' +
+            'data-hierarchy-kind="' + kind + '" data-row-id="' + parseInt(row.id, 10) + '" ' +
+            'aria-expanded="' + (expanded ? 'true' : 'false') + '" ' +
+            'aria-label="' + (expanded ? 'Collapse' : 'Expand') + '" ' +
+            'style="width:18px;padding:0 4px 0 0;margin:0;color:#777;box-shadow:none;">' +
+            '<i class="fa-solid fa-fw ' + (expanded ? 'fa-chevron-down' : 'fa-chevron-right') + '" style="pointer-events:none;"></i>' +
+            '</button>';
+    } else {
+        // keeps names aligned with rows that have an arrow
+        toggle = '<span style="display:inline-block;width:18px;"></span>';
+    }
+
+    // value is already HTML-escaped by the API transformers (e()), so do NOT escape it again.
+    return indent + toggle + '<a href="' + viewUrl + '/' + parseInt(row.id, 10) + '">' + value + '</a>';
+};
+
+window.departmentHierarchyNameFormatter = function (value, row) {
+    return window.expandableHierarchyNameFormatter(value, row, 'departments', '{{ config('app.url') }}/departments');
+};
+window.categoryHierarchyNameFormatter = function (value, row) {
+    return window.expandableHierarchyNameFormatter(value, row, 'categories', '{{ config('app.url') }}/categories');
+};
+window.locationHierarchyNameFormatter = function (value, row) {
+    return window.expandableHierarchyNameFormatter(value, row, 'locations', '{{ config('app.url') }}/locations');
+};
+
+$(document).off('click.snipeHierarchy').on('click.snipeHierarchy', '.snipe-hierarchy-toggle', function (event) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    var $button = $(this);
+    if ($button.data('loading')) return;
+
+    // closest('table') = the real table that owns the bootstrap-table instance
+    var tableInstance = $button.closest('table').data('bootstrap.table');
+    if (!tableInstance) return;
+
+    var kind = $button.data('hierarchy-kind');
+    var parentId = parseInt($button.data('row-id'), 10);
+    var opts = tableInstance.options;
+    var totalRows = opts.totalRows; // server total must never change when expanding/collapsing
+
+    var render = function (rows) {
+        var payload = {};
+        payload[opts.totalField || 'total'] = totalRows;
+        payload[opts.dataField || 'rows'] = rows;
+        tableInstance.load(payload);
+    };
+
+    var data = tableInstance.getData().slice();
+    var rowsById = {};
+    var parentIndex = -1;
+    $.each(data, function (i, r) {
+        var id = parseInt(r.id, 10);
+        rowsById[id] = r;
+        if (id === parentId) parentIndex = i;
+    });
+    if (parentIndex === -1) return;
+    var parentRow = data[parentIndex];
+
+    // ---------- Collapse ----------
+    if (parentRow._hierarchy_expanded === true) {
+        var removeIds = {};
+        var collect = function (row) {
+            $.each(row._hierarchy_children || [], function (i, childId) {
+                removeIds[childId] = true;
+                if (rowsById[childId]) collect(rowsById[childId]);
+            });
+        };
+        collect(parentRow);
+        parentRow._hierarchy_expanded = false;
+        parentRow._hierarchy_children = [];
+        render($.grep(data, function (r) { return !removeIds[parseInt(r.id, 10)]; }));
+        return;
+    }
+
+    // ---------- Expand ----------
+    $button.data('loading', true);
+    $.ajax({
+        url: '{{ url('/api/v1') }}/' + kind,
+        method: 'GET',
+        dataType: 'json',
+        headers: {
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        data: { parent_id: parentId, offset: 0, limit: 500, sort: 'name', order: 'asc' }
+    }).done(function (response) {
+        var latest = tableInstance.getData().slice();
+        var idx = -1;
+        var existing = {};
+        $.each(latest, function (i, r) {
+            var id = parseInt(r.id, 10);
+            existing[id] = true;
+            if (id === parentId) idx = i;
+        });
+        if (idx === -1) return;
+
+        var pRow = latest[idx];
+        var childDepth = parseInt(pRow._hierarchy_depth || 0, 10) + 1;
+        var newRows = [];
+        var childIds = [];
+
+        $.each(response && $.isArray(response.rows) ? response.rows : [], function (i, child) {
+            var childId = parseInt(child.id, 10);
+            if (existing[childId]) return; // avoid duplicates (e.g. after a search)
+            var copy = $.extend({}, child);
+            copy._hierarchy_depth = childDepth;
+            newRows.push(copy);
+            childIds.push(childId);
+        });
+
+        pRow._hierarchy_expanded = true;
+        pRow._hierarchy_children = childIds;
+        latest.splice.apply(latest, [idx + 1, 0].concat(newRows));
+        render(latest);
+    }).fail(function (xhr) {
+        if (xhr && (xhr.status === 401 || xhr.status === 419)) {
+            window.location.reload();
+            return;
+        }
+        $button.find('i').attr('class', 'fa-solid fa-fw fa-triangle-exclamation text-danger');
+        console.error('Hierarchy children request failed:', xhr && xhr.status);
+    }).always(function () {
+        $button.data('loading', false);
+    });
+});
 </script>
     <script nonce="{{ csrf_token() }}">
     function customHtmlFormatter(value) {

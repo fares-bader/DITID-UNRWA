@@ -37,10 +37,12 @@
                     <x-slot:input>
                         <select name="parent_id" class="form-control select2" aria-label="parent_id">
                             <option value="">-- Main Category (No Parent) --</option>
-                            @foreach(\App\Models\Category::whereNull('parent_id')->orderBy('name', 'asc')->get() as $parentCat)
+                            @foreach(\App\Models\Category::withoutTrashed()->orderBy('name', 'asc')->get() as $parentCat)
+                                @if (! $item->id || $parentCat->id !== $item->id)
                                 <option value="{{ $parentCat->id }}" {{ old('parent_id', $item->parent_id) == $parentCat->id ? 'selected' : '' }}>
                                     {{ $parentCat->name }} ({{ strtoupper($parentCat->category_type) }})
                                 </option>
+                                @endif
                             @endforeach
                         </select>
                     </x-slot:input>

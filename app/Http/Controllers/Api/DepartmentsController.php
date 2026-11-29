@@ -44,10 +44,21 @@ class DepartmentsController extends Controller
                 'departments.image',
                 'departments.tag_color',
                 'departments.notes',
-])->with(['location', 'manager', 'company', 'parent'])->withCount('users as users_count');
+])->with(['location', 'manager', 'company', 'parent'])->withCount(['users as users_count', 'children as children_count']);
+        // A "filter" value such as "{}", "[]" or {"name":""} is NOT a real search.
+        // Only treat the request as filtered when at least one value is actually filled.
+        $hasActiveFilter = false;
+        if ($request->filled('filter')) {
+            $decodedFilter = json_decode($request->input('filter'), true);
+            $hasActiveFilter = is_array($decodedFilter)
+                ? count(array_filter($decodedFilter, fn ($value) => filled($value))) > 0
+                : true;
+        }
+        $hasActiveSearch = $request->filled('search');
+
         // This invokes the Searchable model trait scopeTextSearch and will handle input by search or by advanced search filter
-        if ($request->filled('filter') || $request->filled('search')) {
-            $departments->TextSearch($request->input('filter') ? $request->input('filter') : $request->input('search'));
+        if ($hasActiveFilter || $hasActiveSearch) {
+            $departments->TextSearch($hasActiveFilter ? $request->input('filter') : $request->input('search'));
         }
 
         if ($request->filled('name')) {
@@ -72,6 +83,12 @@ class DepartmentsController extends Controller
 
         if ($request->filled('tag_color')) {
             $departments->where('departments.tag_color', '=', $request->input('tag_color'));
+        }
+
+        // Roots only on first load; children are fetched on demand with parent_id.
+        // A real search / real advanced filter stays flat so matches are always visible.
+        if (! $request->filled('parent_id') && ! $hasActiveSearch && ! $hasActiveFilter) {
+            $departments->whereNull('departments.parent_id');
         }
 
         $total = $departments->count();

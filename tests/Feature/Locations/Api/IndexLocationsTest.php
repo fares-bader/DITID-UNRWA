@@ -62,4 +62,26 @@ class IndexLocationsTest extends TestCase
         $this->assertContains($matchingLocation->id, $ids);
         $this->assertNotContains($otherLocation->id, $ids);
     }
+
+    public function test_location_index_returns_parent_and_children_hierarchy()
+    {
+        $actor = User::factory()->superuser()->create();
+        $parent = Location::factory()->create(['name' => 'Hierarchy Parent']);
+        $child = Location::factory()->create(['name' => 'Hierarchy Child', 'parent_id' => $parent->id]);
+
+        $parentRow = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.locations.index', ['search' => 'Hierarchy Parent']))
+            ->assertOk()
+            ->json('rows'))
+            ->firstWhere('id', $parent->id);
+
+        $children = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.locations.index', ['parent_id' => $parent->id]))
+            ->assertOk()
+            ->json('rows'));
+
+        $this->assertEquals(1, $parentRow['children_count']);
+        $this->assertEquals($child->id, $children->first()['id']);
+        $this->assertEquals($parent->id, $children->first()['parent']['id']);
+    }
 }

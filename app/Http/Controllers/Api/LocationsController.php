@@ -199,9 +199,22 @@ class LocationsController extends Controller
                 break;
         }
 
+        // Roots only on first load; children are fetched on demand with parent_id.
+        // Search / advanced filter / "deleted" view stay flat.
+        // IMPORTANT: this must be applied on the query BEFORE count() and get().
+        if (! $request->filled('parent_id')
+            && ! $request->filled('search')
+            && ! $request->filled('filter')
+            && $request->input('status') != 'deleted') {
+            $locations->whereNull('locations.parent_id');
+        }
+
+
         $total = $locations->count();
         $offset = ($request->input('offset') > $total) ? $total : app('api_offset_value');
+        $limit = app('api_limit_value');
         $locations = $locations->skip($offset)->take($limit)->get();
+
 
         return (new LocationsTransformer)->transformLocations($locations, $total);
     }

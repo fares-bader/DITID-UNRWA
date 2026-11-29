@@ -4,7 +4,7 @@ namespace App\Http\Transformers;
 
 use App\Helpers\Helper;
 use App\Models\Category;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
@@ -79,6 +79,8 @@ if ($category) {
                 'notes' => Helper::parseEscapedMarkedownInline($category->notes),
                 'created_at' => Helper::getFormattedDateObject($category->created_at, 'datetime'),
                 'updated_at' => Helper::getFormattedDateObject($category->updated_at, 'datetime'),
+                'hierarchy_depth' => (int) ($category->hierarchy_depth ?? 0),
+                'children_count' => (int) ($category->children_count ?? 0),
             ];
             $permissions_array['available_actions'] = [
                 'update' => Gate::allows('update', Category::class),

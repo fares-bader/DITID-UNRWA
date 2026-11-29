@@ -40,7 +40,7 @@ class CategoryPresenter extends Presenter
                 'switchable' => false,
                 'title' => trans('general.name'),
                 'visible' => true,
-                'formatter' => 'categoriesLinkFormatter',
+                'formatter' => 'categoryHierarchyNameFormatter',
             ], [
                 'field' => 'image',
                 'scope' => 'col',

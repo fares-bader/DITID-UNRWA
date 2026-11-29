@@ -6,7 +6,7 @@ use App\Helpers\Helper;
 use App\Models\Accessory;
 use App\Models\AccessoryCheckout;
 use App\Models\Location;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
@@ -81,6 +81,7 @@ class LocationsTransformer
                 ] : null,
 
                 'children' => $children_arr,
+                'hierarchy_depth' => (int) ($location->hierarchy_depth ?? 0),
             ];
 
             $permissions_array['available_actions'] = [

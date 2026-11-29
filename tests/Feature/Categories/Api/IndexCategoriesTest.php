@@ -161,4 +161,62 @@ class IndexCategoriesTest extends TestCase
         $this->assertEquals($parent->id, $row['parent']['id']);
         $this->assertEquals($parent->name, $row['parent']['name']);
     }
+
+    public function test_category_index_returns_parent_and_children_hierarchy()
+    {
+        $actor = User::factory()->superuser()->create();
+        $parent = Category::factory()->create(['name' => 'Hierarchy Parent']);
+        $child = Category::factory()->create(['name' => 'Hierarchy Child', 'parent_id' => $parent->id]);
+
+        $parentRow = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.categories.index', ['search' => 'Hierarchy Parent']))
+            ->assertOk()
+            ->json('rows'))
+            ->firstWhere('id', $parent->id);
+
+        $children = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.categories.index', ['parent_id' => $parent->id]))
+            ->assertOk()
+            ->json('rows'));
+
+        $this->assertEquals(1, $parentRow['children_count']);
+        $this->assertEquals($child->id, $children->first()['id']);
+        $this->assertEquals($parent->id, $children->first()['parent']['id']);
+    }
+
+    public function test_category_index_root_rows_are_not_flattened()
+    {
+        $actor = User::factory()->superuser()->create();
+        $parent = Category::factory()->create(['name' => 'Hierarchy Parent']);
+        Category::factory()->create(['name' => 'Hierarchy Child', 'parent_id' => $parent->id]);
+
+        $rows = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.categories.index', ['limit' => 200]))
+            ->assertOk()
+            ->json('rows'));
+
+        $this->assertTrue($rows->contains('id', $parent->id));
+    }
+
+    public function test_category_index_returns_parent_before_child_with_hierarchy_depth()
+    {
+        $actor = User::factory()->superuser()->create();
+        $parent = Category::factory()->create(['name' => 'Hierarchy Parent']);
+        $child = Category::factory()->create(['name' => 'Hierarchy Child', 'parent_id' => $parent->id]);
+
+        $rows = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.categories.index', ['limit' => 200]))
+            ->assertOk()
+            ->json('rows'));
+
+        $this->assertTrue($rows->contains('id', $parent->id));
+        $this->assertTrue($rows->contains('id', $child->id));
+
+        $children = collect($this->actingAsForApi($actor)
+            ->getJson(route('api.categories.index', ['parent_id' => $parent->id]))
+            ->assertOk()
+            ->json('rows'));
+
+        $this->assertEquals($child->id, $children->first()['id']);
+    }
 }

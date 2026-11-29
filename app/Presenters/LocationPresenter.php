@@ -50,7 +50,7 @@ class LocationPresenter extends Presenter
                 'switchable' => false,
                 'title' => trans('general.name'),
                 'visible' => true,
-                'formatter' => 'locationsLinkFormatter',
+                'formatter' => 'locationHierarchyNameFormatter',
             ], [
                 'field' => 'is_warehouse',
                 'scope' => 'col',
@@ -166,18 +166,6 @@ class LocationPresenter extends Presenter
                 'titleTooltip' => trans('general.consumables'),
                 'visible' => true,
                 'class' => 'css-consumable text-right text-padding-number-cell',
-                'footerFormatter' => 'qtySumFormatter',
-            ],
-            [
-                'field' => 'children_count',
-                'scope' => 'col',
-                'searchable' => false,
-                'sortable' => true,
-                'switchable' => true,
-                'title' => trans('general.child_locations'),
-                'titleTooltip' => trans('general.child_locations'),
-                'visible' => true,
-                'class' => 'css-child-locations text-right text-padding-number-cell',
                 'footerFormatter' => 'qtySumFormatter',
             ], [
                 'field' => 'currency',

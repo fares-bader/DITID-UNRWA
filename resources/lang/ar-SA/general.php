@@ -822,6 +822,7 @@ return [
     'upload_deleted' => 'Upload Deleted',
     'child_locations' => 'Child Locations',
     'child_categories' => 'الفئات الفرعية',
+    'child_departments' => 'الأقسام الفرعية',
     'append' => 'إلحاق',
     'optional' => 'OPTIONAL',
     'audit_by_field' => 'Audit by Field',

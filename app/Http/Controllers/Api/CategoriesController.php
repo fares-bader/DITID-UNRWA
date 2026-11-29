@@ -67,7 +67,7 @@ class CategoriesController extends Controller
             'categories.parent_id',
         ])
             ->with(['adminuser', 'parent'])
-            ->withCount('accessories as accessories_count', 'consumables as consumables_count', 'components as components_count', 'licenses as licenses_count', 'models as models_count');
+            ->withCount(['accessories as accessories_count', 'consumables as consumables_count', 'components as components_count', 'licenses as licenses_count', 'models as models_count', 'children as children_count']);
 
         // This invokes the Searchable model trait scopeTextSearch and will handle input by search or by advanced search filter
         if ($request->filled('filter') || $request->filled('search')) {
@@ -123,6 +123,13 @@ class CategoriesController extends Controller
             $categories->where('categories.parent_id', '=', $request->input('parent_id'));
         }
 
+        // Normal index behavior: all matching rows remain visible.
+        // Child rows are loaded on demand with parent_id by the hierarchy UI.
+        // Initial index loads show roots only; parent_id requests load direct children.
+        if (! $request->filled('parent_id') && ! $request->filled('search') && ! $request->filled('filter')) {
+            $categories->whereNull('categories.parent_id');
+        }
+        
         // Make sure the offset and limit are actually integers and do not exceed system limits
         $total = $categories->count();
         $offset = ($request->input('offset') > $total) ? $total : app('api_offset_value');
@@ -135,8 +142,6 @@ class CategoriesController extends Controller
             case 'created_by':
                 $categories = $categories->OrderByCreatedBy($order);
                 break;
-                // This is annoying, since it's not a real relationship, which is what we usually use these switches for, but
-                // we call the field has_eula, not eula_text, so there won't be a matching field
             case 'has_eula':
                 $categories = $categories->orderBy('eula_text', $order);
                 break;
@@ -144,6 +149,8 @@ class CategoriesController extends Controller
                 $categories = $categories->orderBy($column_sort, $order);
                 break;
         }
+
+
 
         $categories = $categories->skip($offset)->take($limit)->get();
 
