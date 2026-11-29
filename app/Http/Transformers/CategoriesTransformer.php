@@ -45,6 +45,12 @@ class CategoriesTransformer
                 $category->item_count = 0;
         }
 
+        // Items directly inside this category (kept for reference / the "direct" count).
+        $directItemCount = (int) $category->item_count;
+
+        // UNRWA Customization: a parent category's Qty includes the items of all its sub-categories.
+        $category->item_count = $this->rolledUpItemCount((int) $category->id, $directItemCount);
+
 if ($category) {
             $array = [
                 'id' => (int) $category->id,
@@ -66,6 +72,7 @@ if ($category) {
                 'checkin_email' => ($category->checkin_email == '1'),
                 'require_acceptance' => ($category->require_acceptance == '1'),
                 'item_count' => (int) $category->item_count,
+                'direct_item_count' => (int) $directItemCount,
                 'assets_count' => (int) $category->assets_count,
                 'accessories_count' => (int) $category->accessories_count,
                 'consumables_count' => (int) $category->consumables_count,
@@ -94,5 +101,90 @@ if ($category) {
 
             return $array;
         }
+    }
+
+    /**
+     * UNRWA Customization: lookup of own item counts + children for every category,
+     * built once per transformer instance (a single query), used to roll counts up the tree.
+     */
+    protected ?array $categoryTreeCache = null;
+
+    protected function categoryTree(): array
+    {
+        if ($this->categoryTreeCache !== null) {
+            return $this->categoryTreeCache;
+        }
+
+        $rows = Category::select(['categories.id', 'categories.parent_id', 'categories.category_type'])
+            ->withCount([
+                'showableAssets as assets_count',
+                'accessories as accessories_count',
+                'consumables as consumables_count',
+                'components as components_count',
+                'licenses as licenses_count',
+            ])
+            ->get();
+
+        $tree = [];
+        foreach ($rows as $row) {
+            switch ($row->category_type) {
+                case 'asset':
+                    $own = (int) $row->assets_count;
+                    break;
+                case 'accessory':
+                    $own = (int) $row->accessories_count;
+                    break;
+                case 'consumable':
+                    $own = (int) $row->consumables_count;
+                    break;
+                case 'component':
+                    $own = (int) $row->components_count;
+                    break;
+                case 'license':
+                    $own = (int) $row->licenses_count;
+                    break;
+                default:
+                    $own = 0;
+            }
+
+            $tree[(int) $row->id] = ['own' => $own, 'children' => []];
+        }
+
+        foreach ($rows as $row) {
+            if ($row->parent_id && isset($tree[(int) $row->parent_id])) {
+                $tree[(int) $row->parent_id]['children'][] = (int) $row->id;
+            }
+        }
+
+        return $this->categoryTreeCache = $tree;
+    }
+
+    /**
+     * Own items + items of every descendant category.
+     */
+    protected function rolledUpItemCount(int $categoryId, int $fallback): int
+    {
+        $tree = $this->categoryTree();
+
+        if (! isset($tree[$categoryId])) {
+            return $fallback;
+        }
+
+        $total = 0;
+        $stack = [$categoryId];
+        $seen = [];
+        while ($stack) {
+            $id = array_pop($stack);
+            if (isset($seen[$id]) || ! isset($tree[$id])) {
+                continue; // guards against accidental parent/child loops
+            }
+            $seen[$id] = true;
+            $total += $tree[$id]['own'];
+            foreach ($tree[$id]['children'] as $childId) {
+                $stack[] = $childId;
+            }
+        }
+
+        return $total;
     }
 }

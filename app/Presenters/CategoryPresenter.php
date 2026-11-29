@@ -74,7 +74,7 @@ class CategoryPresenter extends Presenter
                 'title' => trans('general.qty'),
                 'visible' => true,
                 'class' => 'text-right text-padding-number-cell',
-                'footerFormatter' => 'qtySumFormatter',
+                'footerFormatter' => 'categoryQtySumFormatter',
             ], [
                 'field' => 'has_eula',
                 'scope' => 'col',

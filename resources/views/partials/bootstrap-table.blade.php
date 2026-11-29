@@ -3408,7 +3408,21 @@ if (dest === 'hardware' && row.assigned_to) {
         });
         return total;
     }
+    // Sums only the top-most visible rows, so a parent (which already includes its
+    // children's items) and its expanded children are never counted twice.
+    function categoryQtySumFormatter(data) {
+        var visibleIds = {};
+        $.each(data, function () { visibleIds[parseInt(this.id, 10)] = true; });
 
+        var total = 0;
+        $.each(data, function () {
+            var parentId = this.parent ? parseInt(this.parent.id, 10) : null;
+            if (!parentId || !visibleIds[parentId]) {
+                total += parseInt(this.item_count || 0, 10);
+            }
+        });
+        return total;
+    }
     function sumFormatter(data) {
         if (Array.isArray(data)) {
             var field = this.field;
