@@ -12,6 +12,8 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('warehouse-transfers/create', [WarehouseTransfersController::class, 'create'])
         ->name('warehouse-transfers.create')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('warehouse-transfers.index')->push(trans('general.warehouse_transfer_new')));
+    Route::get('warehouse-transfers/inventory', [WarehouseTransfersController::class, 'inventory'])
+        ->name('warehouse-transfers.inventory');
     Route::get('warehouse-transfers/{warehouseTransfer}', [WarehouseTransfersController::class, 'show'])
         ->name('warehouse-transfers.show')
         ->breadcrumbs(fn (Trail $trail) => $trail->parent('warehouse-transfers.index')->push(trans('general.warehouse_transfer_details')));

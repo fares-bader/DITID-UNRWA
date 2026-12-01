@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Transformers\WarehouseTransferInventoryTransformer;
 use App\Models\Accessory;
 use App\Models\Asset;
 use App\Models\Component;
 use App\Models\CompanyableChildScope;
 use App\Models\CompanyableScope;
 use App\Models\Consumable;
+use App\Models\CustomField;
 use App\Models\License;
 use App\Models\LicenseSeat;
 use App\Models\Location;
@@ -15,10 +17,13 @@ use App\Models\WarehouseTransfer;
 use App\Models\WarehouseTransferItem;
 use App\Notifications\WarehouseTransferRequested;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class WarehouseTransfersController extends Controller
@@ -54,38 +59,119 @@ class WarehouseTransfersController extends Controller
             ->where('is_warehouse', true)
             ->orderBy('name')
             ->get();
-        $inventory = [];
-        foreach ($sourceWarehouses as $warehouse) {
-            $ids = $this->warehouseLocationIds($warehouse);
-            $reservedItemIds = WarehouseTransferItem::whereHas('transfer', fn ($query) => $query
-                ->where('source_location_id', $warehouse->id)
-                ->where('status', WarehouseTransfer::STATUS_PENDING))
-                ->get(['item_type', 'item_id'])
-                ->groupBy('item_type')
-                ->map(fn ($items) => $items->pluck('item_id')->all());
-            $reservedQuantities = $this->pendingReservedQuantities($warehouse);
-            $inventory[$warehouse->id] = [
-                'assets' => Asset::withoutGlobalScope(new CompanyableScope)->RTD()->whereIn('location_id', $ids)->whereNotIn('id', $reservedItemIds->get(Asset::class, []))->with(['model.category', 'model.fieldset.fields'])->get(),
-                'accessories' => Accessory::withoutGlobalScope(new CompanyableScope)->whereIn('location_id', $ids)->withCount('checkouts as checkouts_count')->get()->map(function ($item) use ($reservedQuantities) {
-                    $item->available_transfer_quantity = max(0, (int) $item->numRemaining() - (int) ($reservedQuantities[Accessory::class][$item->id] ?? 0));
-
-                    return $item;
-                })->filter(fn ($item) => $item->available_transfer_quantity > 0),
-                'consumables' => Consumable::withoutGlobalScope(new CompanyableScope)->whereIn('location_id', $ids)->withCount('users as consumables_users_count')->get()->map(function ($item) use ($reservedQuantities) {
-                    $item->available_transfer_quantity = max(0, (int) $item->numRemaining() - (int) ($reservedQuantities[Consumable::class][$item->id] ?? 0));
-
-                    return $item;
-                })->filter(fn ($item) => $item->available_transfer_quantity > 0),
-                'components' => Component::withoutGlobalScope(new CompanyableScope)->whereIn('location_id', $ids)->withSum('unconstrainedAssets as sum_unconstrained_assets', 'components_assets.assigned_qty')->get()->map(function ($item) use ($reservedQuantities) {
-                    $item->available_transfer_quantity = max(0, (int) $item->numRemaining() - (int) ($reservedQuantities[Component::class][$item->id] ?? 0));
-
-                    return $item;
-                })->filter(fn ($item) => $item->available_transfer_quantity > 0),
-                'licenses' => License::withoutGlobalScope(new CompanyableScope)->where(function ($query) use ($ids) { $query->whereIn('location_id', $ids)->orWhereHas('licenseseats', fn ($seats) => $seats->withoutGlobalScope(new CompanyableChildScope)->whereIn('location_id', $ids)); })->withCount(['licenseseats as available_seats_count' => fn ($query) => $query->withoutGlobalScope(new CompanyableChildScope)->whereNull('assigned_to')->whereNull('asset_id')->whereIn('location_id', $ids)->whereNotExists(function ($pendingSeats) use ($warehouse) { $pendingSeats->selectRaw('1')->from('warehouse_transfer_items')->join('warehouse_transfers', 'warehouse_transfers.id', '=', 'warehouse_transfer_items.warehouse_transfer_id')->whereColumn('warehouse_transfer_items.item_id', 'license_seats.id')->where('warehouse_transfer_items.item_type', LicenseSeat::class)->where('warehouse_transfers.source_location_id', $warehouse->id)->where('warehouse_transfers.status', WarehouseTransfer::STATUS_PENDING); })])->get()->filter(fn ($item) => $item->available_seats_count > 0),
-            ];
+        $selectedItems = [];
+        $source = $sourceWarehouses->firstWhere('id', old('source_location_id'));
+        if ($source) {
+            foreach ($this->inventoryTypes() as $type => $definition) {
+                $oldItems = (array) old($definition['field'], []);
+                $ids = $type === 'assets' ? array_values($oldItems) : array_keys(array_filter($oldItems, fn ($quantity) => is_numeric($quantity) && $quantity > 0));
+                if ($ids === []) {
+                    continue;
+                }
+                foreach ($this->inventoryQuery($source, $type)->whereKey($ids)->get() as $item) {
+                    $row = (new WarehouseTransferInventoryTransformer)->transformItem($item, $type);
+                    $row['quantity'] = $type === 'assets' ? 1 : (int) $oldItems[$item->id];
+                    $selectedItems[] = $row;
+                }
+            }
         }
 
-        return view('warehouse-transfers.create', compact('sourceWarehouses', 'warehouses', 'inventory'));
+        return view('warehouse-transfers.create', compact('sourceWarehouses', 'warehouses', 'selectedItems'));
+    }
+
+    public function inventory(Request $request): JsonResponse
+    {
+        $this->authorize('warehouse_transfers.create');
+        $data = $request->validate([
+            'source_location_id' => ['required', 'integer'],
+            'type' => ['required', Rule::in(array_keys($this->inventoryTypes()))],
+            'q' => ['nullable', 'string', 'max:255'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $source = Location::withoutGlobalScope(new CompanyableScope)->findOrFail($data['source_location_id']);
+        abort_unless(auth()->user()->hasAccess('admin') || (int) $source->manager_id === (int) auth()->id(), 403);
+        abort_unless($source->is_warehouse, 422, trans('general.warehouse_transfer_location_must_be_warehouse'));
+        $type = $data['type'];
+        $query = $this->inventoryQuery($source, $type);
+        $search = trim($data['q'] ?? '');
+        if ($search !== '') {
+            $locatorFields = $type === 'assets'
+                ? CustomField::where('field_encrypted', false)->where('name', 'like', '%locator%')->get()
+                : collect();
+            $query->where(function (Builder $items) use ($type, $search, $locatorFields): void {
+                $items->where('name', 'like', '%'.$search.'%');
+                if ($type === 'assets') {
+                    $items->orWhere('asset_tag', 'like', '%'.$search.'%')
+                        ->orWhere('serial', 'like', '%'.$search.'%')
+                        ->orWhereHas('model', fn (Builder $models) => $models->where('name', 'like', '%'.$search.'%'));
+                    foreach ($locatorFields as $field) {
+                        $items->orWhere('assets.'.$field->db_column, 'like', '%'.$search.'%');
+                    }
+                } elseif ($type !== 'licenses') {
+                    $items->orWhere('model_number', 'like', '%'.$search.'%');
+                }
+            });
+        }
+
+        return response()->json((new WarehouseTransferInventoryTransformer)->transform(
+            $query->orderBy('name')->orderBy('id')->paginate(50), $type
+        ));
+    }
+
+    /** @return array<string, array{model: class-string<Model>, field: string}> */
+    private function inventoryTypes(): array
+    {
+        return [
+            'assets' => ['model' => Asset::class, 'field' => 'asset_ids'],
+            'accessories' => ['model' => Accessory::class, 'field' => 'accessory_quantities'],
+            'consumables' => ['model' => Consumable::class, 'field' => 'consumable_quantities'],
+            'components' => ['model' => Component::class, 'field' => 'component_quantities'],
+            'licenses' => ['model' => License::class, 'field' => 'license_quantities'],
+        ];
+    }
+
+    private function inventoryQuery(Location $source, string $type): Builder
+    {
+        $model = $this->inventoryTypes()[$type]['model'];
+        $query = $model::withoutGlobalScope(new CompanyableScope);
+        $table = $query->getModel()->getTable();
+        $locationIds = $this->warehouseLocationIds($source);
+        $pendingItems = WarehouseTransferItem::query()
+            ->whereHas('transfer', fn (Builder $transfers) => $transfers
+                ->where('source_location_id', $source->id)
+                ->where('status', WarehouseTransfer::STATUS_PENDING));
+
+        if ($type === 'licenses') {
+            return $query->with('category')->withCount([
+                'licenseseats as available_seats_count' => fn (Builder $seats) => $seats
+                    ->withoutGlobalScope(new CompanyableChildScope)
+                    ->whereNull('assigned_to')->whereNull('asset_id')->whereIn('location_id', $locationIds)
+                    ->whereNotIn('id', (clone $pendingItems)->where('item_type', LicenseSeat::class)->select('item_id')),
+            ])->having('available_seats_count', '>', 0);
+        }
+
+        $query->whereIn($table.'.location_id', $locationIds);
+        if ($type === 'assets') {
+            return $query->RTD()->with(['model.category', 'model.fieldset.fields'])
+                ->whereNotIn('assets.id', (clone $pendingItems)->where('item_type', Asset::class)->select('item_id'));
+        }
+
+        $query->select($table.'.*')->selectSub(
+            (clone $pendingItems)->where('item_type', $model)->whereColumn('item_id', $table.'.id')->selectRaw('COALESCE(SUM(quantity), 0)'),
+            'transfer_reserved_quantity'
+        )->with('category');
+        if ($type === 'accessories') {
+            $query->withCount('checkouts as checkouts_count');
+            $checkedOutColumn = 'checkouts_count';
+        } elseif ($type === 'consumables') {
+            $query->withCount('users as consumables_users_count');
+            $checkedOutColumn = 'consumables_users_count';
+        } else {
+            $query->withSum('unconstrainedAssets as sum_unconstrained_assets', 'components_assets.assigned_qty');
+            $checkedOutColumn = 'sum_unconstrained_assets';
+        }
+
+        return $query->havingRaw('(CAST(qty AS SIGNED) - CAST(COALESCE('.$checkedOutColumn.', 0) AS SIGNED) - CAST(transfer_reserved_quantity AS SIGNED)) > 0');
     }
 
     public function show(WarehouseTransfer $warehouseTransfer): View
@@ -102,7 +188,7 @@ class WarehouseTransfersController extends Controller
 
                 if ($item) {
                     $item->setRelation('license', License::withoutGlobalScope(new CompanyableScope)
-                        ->withTrashed()
+                        ->withTrashed()->with('category')
                         ->find($item->license_id));
                 }
             } elseif (in_array($itemType, [Asset::class, Accessory::class, Consumable::class, Component::class], true)) {
@@ -111,7 +197,9 @@ class WarehouseTransfersController extends Controller
                     ->find($transferItem->item_id);
 
                 if ($item instanceof Asset) {
-                    $item->setRelation('model', $item->model()->withTrashed()->first());
+                    $item->setRelation('model', $item->model()->withTrashed()->with(['category', 'fieldset.fields'])->first());
+                } elseif ($item) {
+                    $item->load('category');
                 }
             } else {
                 $item = null;
@@ -290,7 +378,8 @@ class WarehouseTransfersController extends Controller
                 abort_unless(in_array((int) $seat->location_id, $this->warehouseLocationIds($transfer->sourceLocation), true), 422, trans('general.warehouse_transfer_stock_changed'));
                 $license = License::withoutGlobalScope(new CompanyableScope)->findOrFail($seat->license_id);
                 abort_unless($license->canCheckoutTo($transfer->destinationLocation), 422, trans('general.warehouse_transfer_stock_changed'));
-                $seat->update(['location_id' => $transfer->destination_location_id]);
+                $seat->location_id = $transfer->destination_location_id;
+                $seat->save();
                 continue;
             }
             abort_unless(in_array($transferItem->item_type, [Asset::class, Accessory::class, Consumable::class, Component::class], true), 422, trans('general.warehouse_transfer_stock_changed'));

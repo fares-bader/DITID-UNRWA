@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Models\Asset;
 use App\Models\Accessory;
+use App\Models\AccessoryCheckout;
+use App\Models\Asset;
 use App\Models\Component;
 use App\Models\Consumable;
+use App\Models\License;
+use App\Models\LicenseSeat;
 use App\Models\Location;
 use App\Models\Statuslabel;
 use App\Models\User;
@@ -25,7 +28,20 @@ class WarehouseTransfersTest extends TestCase
         }
     }
 
-    public function test_create_page_loads_components_available_for_transfer(): void
+    public function test_transfer_interface_has_arabic_and_english_translations(): void
+    {
+        foreach (['ar-SA', 'en-US'] as $locale) {
+            $translations = require resource_path('lang/'.$locale.'/general.php');
+            foreach (['create', 'index', 'show'] as $template) {
+                preg_match_all("/trans\('general\.([a-z_]+)'\)/", file_get_contents(resource_path('views/warehouse-transfers/'.$template.'.blade.php')), $keys);
+                foreach ($keys[1] as $key) {
+                    $this->assertArrayHasKey($key, $translations, $locale.': '.$key);
+                }
+            }
+        }
+    }
+
+    public function test_create_page_renders_a_picker_without_loading_inventory(): void
     {
         $manager = User::factory()->create();
         $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
@@ -35,7 +51,15 @@ class WarehouseTransfersTest extends TestCase
         $this->actingAs($manager)
             ->get(route('warehouse-transfers.create'))
             ->assertOk()
-            ->assertSee($component->name);
+            ->assertSee('transfer-item-modal')
+            ->assertSee(trans('general.warehouse_transfer_add_item'))
+            ->assertSee(trans('general.warehouse_transfer_no_category_items'))
+            ->assertDontSee($component->name);
+
+        $this->getJson(route('warehouse-transfers.inventory', ['source_location_id' => $source->id, 'type' => 'components']))
+            ->assertOk()
+            ->assertJsonPath('results.0.id', $component->id)
+            ->assertJsonPath('results.0.available', 10);
     }
 
     public function test_create_page_requires_a_warehouse_manager_or_transfer_permission(): void
@@ -45,7 +69,7 @@ class WarehouseTransfersTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_create_page_only_lists_ready_to_deploy_unassigned_assets(): void
+    public function test_inventory_only_lists_ready_to_deploy_unassigned_assets(): void
     {
         $manager = User::factory()->create();
         $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
@@ -61,28 +85,116 @@ class WarehouseTransfersTest extends TestCase
         ]);
 
         $this->actingAs($manager)
-            ->get(route('warehouse-transfers.create'))
+            ->getJson(route('warehouse-transfers.inventory', ['source_location_id' => $source->id, 'type' => 'assets']))
             ->assertOk()
-            ->assertSee($readyAsset->asset_tag)
-            ->assertDontSee($pendingAsset->asset_tag)
-            ->assertDontSee($checkedOutAsset->asset_tag);
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.id', $readyAsset->id)
+            ->assertJsonPath('results.0.available', 1)
+            ->assertJsonPath('results.0.asset_tag', $readyAsset->asset_tag)
+            ->assertJsonPath('results.0.serial', $readyAsset->serial)
+            ->assertJsonPath('results.0.model', $readyAsset->model->name);
     }
 
-    public function test_create_page_shows_available_quantities_for_stock_categories(): void
+    public function test_inventory_shows_available_quantities_for_stock_categories(): void
     {
         $manager = User::factory()->create();
         $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
-        Accessory::factory()->create(['location_id' => $source->id, 'name' => 'Transfer Keyboard', 'qty' => 4]);
-        Consumable::factory()->create(['location_id' => $source->id, 'name' => 'Transfer Paper', 'qty' => 6]);
-        Component::factory()->create(['location_id' => $source->id, 'name' => 'Transfer RAM', 'qty' => 8]);
+        $accessory = Accessory::factory()->create(['location_id' => $source->id, 'name' => 'Transfer Keyboard', 'qty' => 4]);
+        $consumable = Consumable::factory()->create(['location_id' => $source->id, 'name' => 'Transfer Paper', 'qty' => 6]);
+        $component = Component::factory()->create(['location_id' => $source->id, 'name' => 'Transfer RAM', 'qty' => 8]);
 
-        $this->actingAs($manager)
-            ->get(route('warehouse-transfers.create'))
-            ->assertOk()
-            ->assertSee('Transfer Keyboard')
-            ->assertSee('Transfer Paper')
-            ->assertSee('Transfer RAM')
-            ->assertSee(trans('general.warehouse_transfer_available_quantity'));
+        foreach (['accessories' => $accessory, 'consumables' => $consumable, 'components' => $component] as $type => $item) {
+            $this->actingAs($manager)
+                ->getJson(route('warehouse-transfers.inventory', ['source_location_id' => $source->id, 'type' => $type]))
+                ->assertOk()
+                ->assertJsonCount(1, 'results')
+                ->assertJsonPath('results.0.id', $item->id)
+                ->assertJsonPath('results.0.available', (int) $item->qty);
+        }
+    }
+
+    public function test_inventory_search_is_paginated_and_scoped_to_the_source(): void
+    {
+        $manager = User::factory()->create();
+        $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        Accessory::factory()->count(51)->create(['location_id' => $source->id, 'name' => 'Paged stock', 'qty' => 4]);
+        $child = Location::factory()->create(['parent_id' => $source->id]);
+        $searchItem = Accessory::factory()->create(['location_id' => $child->id, 'name' => 'Searchable stock', 'qty' => 2]);
+        Accessory::factory()->create(['name' => 'Searchable stock', 'location_id' => Location::factory()->create()->id, 'qty' => 9]);
+        Accessory::factory()->create(['location_id' => $source->id, 'qty' => 0]);
+        $params = ['source_location_id' => $source->id, 'type' => 'accessories', 'q' => 'Paged'];
+
+        $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', $params))
+            ->assertOk()->assertJsonCount(50, 'results')->assertJsonPath('pagination.more', true);
+        $this->getJson(route('warehouse-transfers.inventory', $params + ['page' => 2]))
+            ->assertOk()->assertJsonCount(1, 'results')->assertJsonPath('pagination.more', false);
+        $this->getJson(route('warehouse-transfers.inventory', array_merge($params, ['q' => 'Searchable'])))
+            ->assertOk()->assertJsonCount(1, 'results')->assertJsonPath('results.0.id', $searchItem->id);
+    }
+
+    public function test_inventory_requires_permission_to_the_selected_source_warehouse(): void
+    {
+        $manager = User::factory()->create();
+        Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $otherWarehouse = Location::factory()->create(['is_warehouse' => true, 'manager_id' => User::factory()->create()->id]);
+        $params = ['source_location_id' => $otherWarehouse->id, 'type' => 'assets'];
+
+        $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', $params))->assertForbidden();
+        $this->actingAs(User::factory()->create())->getJson(route('warehouse-transfers.inventory', $params))->assertForbidden();
+        $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', array_merge($params, ['type' => 'users'])))->assertUnprocessable();
+    }
+
+    public function test_inventory_subtracts_checkouts_and_pending_reservations(): void
+    {
+        $manager = User::factory()->create();
+        $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $accessory = Accessory::factory()->create(['location_id' => $source->id, 'qty' => 7]);
+        AccessoryCheckout::factory()->create(['accessory_id' => $accessory->id]);
+        $asset = Asset::factory()->create(['location_id' => $source->id]);
+        $transfer = WarehouseTransfer::factory()->create(['source_location_id' => $source->id]);
+        $transfer->items()->createMany([
+            ['item_type' => Accessory::class, 'item_id' => $accessory->id, 'quantity' => 2],
+            ['item_type' => Asset::class, 'item_id' => $asset->id, 'quantity' => 1],
+        ]);
+
+        $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', ['source_location_id' => $source->id, 'type' => 'accessories']))
+            ->assertOk()->assertJsonPath('results.0.available', 4);
+        $this->getJson(route('warehouse-transfers.inventory', ['source_location_id' => $source->id, 'type' => 'assets']))
+            ->assertOk()->assertJsonCount(0, 'results');
+    }
+
+    public function test_inventory_only_counts_unassigned_unreserved_license_seats_in_the_warehouse(): void
+    {
+        $manager = User::factory()->create();
+        $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $license = License::factory()->create(['location_id' => $source->id, 'seats' => 4]);
+        LicenseSeat::factory()->count(4)->create(['license_id' => $license->id, 'location_id' => $source->id]);
+        $seats = $license->licenseseats()->orderBy('id')->get();
+        $this->assertCount(4, $seats);
+        foreach ($seats as $seat) {
+            $seat->location_id = $source->id;
+            $seat->save();
+        }
+        $seats[0]->update(['assigned_to' => User::factory()->create()->id]);
+        $seats[1]->update(['asset_id' => Asset::factory()->create()->id]);
+        $transfer = WarehouseTransfer::factory()->create(['source_location_id' => $source->id]);
+        $transfer->items()->create(['item_type' => LicenseSeat::class, 'item_id' => $seats[2]->id, 'quantity' => 1]);
+
+        $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', ['source_location_id' => $source->id, 'type' => 'licenses']))
+            ->assertOk()->assertJsonCount(1, 'results')->assertJsonPath('results.0.available', 1);
+    }
+
+    public function test_create_restores_only_selected_items_after_validation_failure(): void
+    {
+        $manager = User::factory()->create();
+        $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $item = Accessory::factory()->create(['location_id' => $source->id, 'qty' => 5]);
+        $unselected = Accessory::factory()->create(['location_id' => $source->id, 'qty' => 5]);
+
+        $this->actingAs($manager)->withSession(['_old_input' => [
+            'source_location_id' => $source->id, 'accessory_quantities' => [$item->id => 2],
+        ]])->get(route('warehouse-transfers.create'))
+            ->assertOk()->assertViewHas('selectedItems', fn ($items) => count($items) === 1 && $items[0]['id'] === $item->id && $items[0]['quantity'] === 2);
     }
 
     public function test_partial_stock_transfer_splits_the_stock_between_locations(): void
@@ -106,6 +218,41 @@ class WarehouseTransfersTest extends TestCase
             'name' => $accessory->name,
             'qty' => 2,
         ]);
+    }
+
+    public function test_store_rejects_a_quantity_above_available_stock(): void
+    {
+        $manager = User::factory()->create();
+        $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $destination = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $accessory = Accessory::factory()->create(['location_id' => $source->id, 'qty' => 2]);
+
+        $this->actingAs($manager)->from(route('warehouse-transfers.create'))->post(route('warehouse-transfers.store'), [
+            'source_location_id' => $source->id,
+            'destination_location_id' => $destination->id,
+            'accessory_quantities' => [$accessory->id => 3],
+        ])->assertRedirect(route('warehouse-transfers.create'))->assertSessionHasErrors('accessory_quantities');
+
+        $this->assertDatabaseCount('warehouse_transfers', 0);
+        $this->assertSame(2, (int) $accessory->fresh()->qty);
+    }
+
+    public function test_selected_license_seat_moves_after_auto_approval(): void
+    {
+        $manager = User::factory()->create();
+        $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $destination = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $license = License::factory()->create(['location_id' => $source->id, 'seats' => 3]);
+        LicenseSeat::factory()->count(3)->create(['license_id' => $license->id, 'location_id' => $source->id]);
+
+        $this->actingAs($manager)->post(route('warehouse-transfers.store'), [
+            'source_location_id' => $source->id,
+            'destination_location_id' => $destination->id,
+            'license_quantities' => [$license->id => 2],
+        ])->assertRedirect(route('warehouse-transfers.index'));
+
+        $this->assertSame(2, $license->licenseseats()->where('location_id', $destination->id)->count());
+        $this->assertSame(1, $license->licenseseats()->where('location_id', $source->id)->count());
     }
 
     public function test_store_rejects_assets_that_are_not_ready_to_deploy(): void

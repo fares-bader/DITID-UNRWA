@@ -47,7 +47,21 @@ return [
     'importsdepartments' => ['name' => 'Import Departments'],
     'importscustom-fields' => ['name' => 'Import Custom Fields'],
     'importsfieldsets' => ['name' => 'Import Fieldsets'],
-
+    'warehouse-transfersview' => [
+        'name' => 'View Warehouse Transfers',
+        'note' => 'Allows the user to view warehouse transfer records.',
+    ],
+    'warehouse-transferscreate' => [
+        'name' => 'Create Warehouse Transfers',
+        'note' => 'Allows the user to create new warehouse transfer records.',
+    ],
+    'warehouse-transfersapprove' => [
+        'name' => 'Approve Warehouse Transfers',
+        'note' => 'Allows the user to approve warehouse transfer requests.',
+    ],
+    'warehouse-transfers' => [
+        'name' => 'Warehouse Transfers',
+    ],
     'reports' => [
         'name' => 'Reports Access',
         'note' => 'Determines whether the user has access to the Reports section of the application.',
