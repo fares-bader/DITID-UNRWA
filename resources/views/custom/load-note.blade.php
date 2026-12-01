@@ -374,6 +374,9 @@
                     </td>
                     <td style="width: 34%; border-right: 1px solid #ddd; padding: 0 10px; text-align: center; vertical-align: bottom;">
                         <div class="small-text" style="margin-bottom: 25px;">Despatched by<br>ممثل الوكالة</div>
+                        @if(!empty($log->agency_representative_name))
+                            <div style="font-size: 11px; font-weight: bold; margin-bottom: 4px;">{{ $log->agency_representative_name }}</div>
+                        @endif
                         <span class="sig-line" style="width: 85%;"></span>
                     </td>
                     <td style="width: 34%; padding-left: 10px; text-align: center; vertical-align: bottom;">

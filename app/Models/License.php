@@ -57,6 +57,7 @@ class License extends Depreciable
         'termination_date' => 'date',
         'category_id' => 'integer',
         'company_id' => 'integer',
+        'location_id' => 'integer',
     ];
 
     protected $rules = [
@@ -67,6 +68,7 @@ class License extends Depreciable
         'notes' => 'string|nullable',
         'category_id' => 'required|exists:categories,id',
         'company_id' => 'integer|nullable|exists:companies,id|fmcs_company',
+        'location_id' => 'integer|nullable|exists:locations,id|fmcs_location',
         'purchase_cost' => 'numeric|nullable|gte:0|max:99999999999999999.99',
         'purchase_date' => 'date_format:Y-m-d|nullable|max:10|required_with:depreciation_id',
         'expiration_date' => 'date_format:Y-m-d|nullable|max:10',
@@ -85,6 +87,7 @@ class License extends Depreciable
         'expiration_date',
         'license_email',
         'license_name', // actually licensed_to
+        'location_id',
         'maintained',
         'manufacturer_id',
         'category_id',
@@ -269,6 +272,7 @@ class License extends Depreciable
             $licenseInsert[] = [
                 'created_by' => auth()->id(),
                 'license_id' => $license->id,
+                'location_id' => $license->location_id,
                 'created_at' => now(),
                 'updated_at' => now(),
             ];

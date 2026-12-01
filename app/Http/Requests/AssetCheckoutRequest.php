@@ -45,6 +45,8 @@ public function rules()
                 'date',
             ],
             'requestable' => 'nullable|boolean',
+            'agency_representative_user_id' => 'nullable|integer|exists_undeleted:users,id',
+            'agency_representative_name' => 'nullable|string|max:191',
         ];
 
         if ($settings->require_checkinout_notes) {

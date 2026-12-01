@@ -6,6 +6,7 @@ use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\License;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -68,6 +69,7 @@ class LicensesController extends Controller
         return view('licenses/edit')
             ->with('depreciation_list', Helper::depreciationList())
             ->with('maintained_list', $maintained_list)
+            ->with('warehouse_locations', Location::where('is_warehouse', true)->orderBy('name')->get(['id', 'name']))
             ->with('item', new License);
     }
 
@@ -87,6 +89,8 @@ class LicensesController extends Controller
     public function store(Request $request)
     {
         $this->authorize('create', License::class);
+        $locationId = $request->integer('location_id') ?: null;
+        $this->validateWarehouseLocation($locationId);
         // create a new model instance
         $license = new License;
         // Save the license data
@@ -109,6 +113,7 @@ class LicensesController extends Controller
         $license->serial = $request->input('serial');
         $license->supplier_id = $request->input('supplier_id');
         $license->category_id = $request->input('category_id');
+        $license->location_id = $locationId;
         $license->termination_date = $request->input('termination_date');
         $license->created_by = auth()->id();
         $license->min_amt = $request->input('min_amt');
@@ -156,7 +161,8 @@ class LicensesController extends Controller
         return view('licenses/edit')
             ->with('item', $license)
             ->with('depreciation_list', Helper::depreciationList())
-            ->with('maintained_list', $maintained_list);
+            ->with('maintained_list', $maintained_list)
+            ->with('warehouse_locations', Location::where('is_warehouse', true)->orderBy('name')->get(['id', 'name']));
     }
 
     /**
@@ -177,6 +183,9 @@ class LicensesController extends Controller
     {
 
         $this->authorize('update', $license);
+        $previousLocationId = $license->location_id;
+        $locationId = $request->integer('location_id') ?: null;
+        $this->validateWarehouseLocation($locationId);
 
         $license->company_id = Company::getIdForCurrentUser($request->input('company_id'));
         $license->depreciation_id = $request->input('depreciation_id');
@@ -197,17 +206,28 @@ class LicensesController extends Controller
         $license->manufacturer_id = $request->input('manufacturer_id');
         $license->supplier_id = $request->input('supplier_id');
         $license->category_id = $request->input('category_id');
+        $license->location_id = $locationId;
         $license->min_amt = $request->input('min_amt');
 
         session()->put(['redirect_option' => $request->input('redirect_option')]);
 
         if ($license->save()) {
+            $license->licenseseats()->whereNull('assigned_to')->whereNull('asset_id')->where('location_id', $previousLocationId)->update(['location_id' => $locationId]);
             return Helper::getRedirectOption($request, $license->id, 'Licenses')
                 ->with('success', trans('admin/licenses/message.update.success'));
         }
 
         // If we can't adjust the number of seats, the error is flashed to the session by the event handler in License.php
         return redirect()->back()->withInput()->withErrors($license->getErrors());
+    }
+
+    private function validateWarehouseLocation(?int $locationId): void
+    {
+        if ($locationId !== null && ! Location::whereKey($locationId)->where('is_warehouse', true)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'location_id' => trans('general.warehouse_transfer_location_must_be_warehouse'),
+            ]);
+        }
     }
 
     /**

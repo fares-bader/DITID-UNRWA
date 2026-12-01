@@ -197,6 +197,8 @@ class AssetCheckoutController extends Controller
                     $log->driver_name = $request->input('driver_name');
                     $log->vehicle_number = $request->input('vehicle_number');
                     $log->contract_po_number = $request->input('contract_po_number');
+                    $log->agency_representative_user_id = $request->input('agency_representative_user_id');
+                    $log->agency_representative_name = $request->input('agency_representative_name') ?: User::find($request->input('agency_representative_user_id'))?->display_name;
                     $log->save();
 
                     if ($request->filled('unrwa_request_id')) {

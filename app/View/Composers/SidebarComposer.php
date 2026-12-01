@@ -33,6 +33,9 @@ class SidebarComposer
             $overdue_for_audit = Asset::OverdueForAudit()->count();
 
             $view->with([
+                'warehouse_transfer_alert_count' => auth()->check()
+                    ? auth()->user()->unreadNotifications()->where('type', \App\Notifications\WarehouseTransferRequested::class)->count()
+                    : 0,
                 'total_assets' => Asset::AssetsForShow()->count(),
                 'total_rtd_sidebar' => Asset::RTD()->count(),
                 'total_deployed_sidebar' => Asset::Deployed()->count(),

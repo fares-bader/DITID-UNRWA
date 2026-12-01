@@ -125,6 +125,14 @@
                           <input type="text" class="form-control" id="bulk_contract_po_number" name="contract_po_number" placeholder="Optional">
                       </div>
                       <div class="form-group">
+                          <label for="bulk_agency_representative_user_id">{{ trans('general.agency_representative') }}</label>
+                          <select class="form-control js-data-ajax" data-endpoint="users" data-placeholder="{{ trans('general.select_user') }}" name="agency_representative_user_id" id="bulk_agency_representative_user_id"></select>
+                      </div>
+                      <div class="form-group">
+                          <label for="bulk_agency_representative_name">{{ trans('general.agency_representative_manual') }}</label>
+                          <input type="text" class="form-control" id="bulk_agency_representative_name" name="agency_representative_name" maxlength="191" placeholder="Optional">
+                      </div>
+                      <div class="form-group">
                           <label for="bulk_note">Unified Notes</label>
                           <textarea class="form-control" id="bulk_note" name="note" rows="2" placeholder="Fulfilled multiple requests..."></textarea>
                       </div>

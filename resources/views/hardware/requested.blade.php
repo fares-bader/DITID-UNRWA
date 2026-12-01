@@ -179,6 +179,14 @@
             <label>SAP PO Number</label>
             <input type="text" class="form-control" id="bulk_po_number" placeholder="Enter PO number">
         </div>
+        <div class="form-group">
+            <label>{{ trans('general.agency_representative') }}</label>
+            <select class="form-control js-data-ajax" data-endpoint="users" data-placeholder="{{ trans('general.select_user') }}" id="bulk_agency_representative_user_id"></select>
+        </div>
+        <div class="form-group">
+            <label>{{ trans('general.agency_representative_manual') }}</label>
+            <input type="text" class="form-control" id="bulk_agency_representative_name" maxlength="191" placeholder="Optional">
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
@@ -243,6 +251,8 @@ $(function() {
         var driver = $('#bulk_driver_name').val();
         var vehicle = $('#bulk_vehicle_number').val();
         var po = $('#bulk_po_number').val();
+        var representativeUser = $('#bulk_agency_representative_user_id').val();
+        var representativeName = $('#bulk_agency_representative_name').val();
         
         var requests = [];
         var baseUrl = "{{ url('/') }}";
@@ -263,6 +273,8 @@ $(function() {
                 payload.driver_name = driver;
                 payload.vehicle_number = vehicle;
                 payload.contract_po_number = po;
+                payload.agency_representative_user_id = representativeUser;
+                payload.agency_representative_name = representativeName;
             } else if (row.item_type === 'accessory') {
                 url = baseUrl + "/accessories/" + row.item_id + "/checkout";
                 payload.assigned_to = row.user_id; 

@@ -577,6 +577,12 @@ return [
         ],
     ],
 
+    'Warehouse Transfers' => [
+        ['permission' => 'warehouse_transfers.view', 'display' => true],
+        ['permission' => 'warehouse_transfers.create', 'display' => true],
+        ['permission' => 'warehouse_transfers.approve', 'display' => true],
+    ],
+
     'Check-in Receipts' => [
         [
             'permission' => 'checkin_receipts.print',

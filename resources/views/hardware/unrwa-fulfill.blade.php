@@ -116,6 +116,14 @@
               <input type="text" class="form-control" id="contract_po_number" name="contract_po_number" form="fulfillForm" placeholder="Optional">
           </div>
           <div class="form-group">
+              <label for="agency_representative_user_id">{{ trans('general.agency_representative') }}</label>
+              <select class="form-control js-data-ajax" data-endpoint="users" data-placeholder="{{ trans('general.select_user') }}" name="agency_representative_user_id" id="agency_representative_user_id" form="fulfillForm"></select>
+          </div>
+          <div class="form-group">
+              <label for="agency_representative_name">{{ trans('general.agency_representative_manual') }}</label>
+              <input type="text" class="form-control" id="agency_representative_name" name="agency_representative_name" form="fulfillForm" maxlength="191" placeholder="Optional">
+          </div>
+          <div class="form-group">
               <label for="note">Notes</label>
               <textarea class="form-control" id="note" name="note" form="fulfillForm" rows="2" placeholder="Fulfilled request #{{ $request->id }}"></textarea>
           </div>

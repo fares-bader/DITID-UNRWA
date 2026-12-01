@@ -42,6 +42,18 @@
                     categoryType="license"
                 />
 
+                <x-form.row :label="trans('general.warehouse_location')" name="location_id">
+                    <x-slot:input>
+                        <select name="location_id" id="license_location_id" class="form-control">
+                            <option value="">{{ trans('general.unassigned') }}</option>
+                            @foreach ($warehouse_locations as $warehouse)
+                                <option value="{{ $warehouse->id }}" @selected((string) old('location_id', $item->location_id) === (string) $warehouse->id)>{{ $warehouse->name }}</option>
+                            @endforeach
+                        </select>
+                        <p class="help-block">{{ trans('general.license_warehouse_help') }}</p>
+                    </x-slot:input>
+                </x-form.row>
+
                 <x-form.row
                     :label="trans('admin/licenses/form.seats')"
                     :$item

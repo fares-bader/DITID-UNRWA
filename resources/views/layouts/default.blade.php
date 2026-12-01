@@ -859,6 +859,15 @@
                         </li>
 
                         <li class="header">{{ trans('general.administration') }}</li>
+                        @can('warehouse_transfers.view')
+                            <li{!! (request()->is('warehouse-transfers*') ? ' class="active" aria-current="page"' : '') !!}>
+                                <a href="{{ route('warehouse-transfers.index') }}">
+                                    <i class="fas fa-warehouse fa-fw" aria-hidden="true"></i>
+                                    {{ trans('general.warehouse_transfers') }}
+                                    @if(($warehouse_transfer_alert_count ?? 0) > 0)<span class="badge sidebar-badge--attention">{{ $warehouse_transfer_alert_count }}</span>@endif
+                                </a>
+                            </li>
+                        @endcan
                         @can('import')
                             <li id="import-sidenav-option"{!! (request()->is('import*') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('imports.index') }}">

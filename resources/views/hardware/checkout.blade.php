@@ -128,6 +128,13 @@
                                 </div>
                             </x-slot:input>
                         </x-form.row>
+
+                        <x-input.user-select :label="trans('general.agency_representative')" name="agency_representative_user_id" wrapperId="agency_representative_user" id="agency_representative_user_select" :selected="old('agency_representative_user_id')" :companyId="$asset->company_id" />
+                        <x-form.row :label="trans('general.agency_representative_manual')" name="agency_representative_name">
+                            <x-slot:input>
+                                <input class="form-control" type="text" name="agency_representative_name" value="{{ old('agency_representative_name') }}" maxlength="191">
+                            </x-slot:input>
+                        </x-form.row>
                     </fieldset>
 
 

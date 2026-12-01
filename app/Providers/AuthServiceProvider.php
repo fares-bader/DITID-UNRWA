@@ -236,6 +236,25 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('load_notes.print', function ($user) {
             return $user->hasAccess('load_notes.print') || $user->hasAccess('admin');
         });
+        Gate::define('warehouse_transfers.view', function ($user, $transfer = null) {
+            if ($user->hasAccess('warehouse_transfers.view') || $user->hasAccess('admin')) {
+                return true;
+            }
+
+            if ($transfer) {
+                return (int) $transfer->requested_by === (int) $user->id
+                    || (int) $transfer->sourceLocation?->manager_id === (int) $user->id
+                    || (int) $transfer->destinationLocation?->manager_id === (int) $user->id;
+            }
+
+            return $user->managedLocations()->where('is_warehouse', true)->exists();
+        });
+        Gate::define('warehouse_transfers.create', function ($user) {
+            return $user->hasAccess('warehouse_transfers.create') || $user->hasAccess('admin') || $user->managedLocations()->where('is_warehouse', true)->exists();
+        });
+        Gate::define('warehouse_transfers.approve', function ($user, $transfer = null) {
+            return $user->hasAccess('admin') || ($transfer && (int) $transfer->destinationLocation?->manager_id === (int) $user->id);
+        });
         Gate::define('checkin_receipts.print', function ($user) {
             return $user->hasAccess('checkin_receipts.print') || $user->hasAccess('admin');
         });
