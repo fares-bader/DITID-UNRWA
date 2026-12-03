@@ -211,25 +211,14 @@ class AssetCheckinController extends Controller
         // Add any custom fields that should be included in the checkout
         $asset->customFieldsForCheckinCheckout('display_checkin');
 
-if ($asset->save()) {
-            
-            $isConditionChanged = false;
-            $customFields = \App\Models\CustomField::all();
-            foreach ($customFields as $field) {
-                $columnName = $field->db_column;
-                if (isset($asset->{$columnName}) && strtolower(trim($asset->{$columnName})) === 'new') {
-                    $asset->{$columnName} = 'Used';
-                    $isConditionChanged = true;
-                }
+        if ($asset->save()) {
+            $conditionField = $asset->model?->fieldset?->fields?->first(
+                fn ($field): bool => strcasecmp(trim((string) $field->name), 'condition') === 0
+            );
+            if ($conditionField && strtolower(trim((string) $asset->{$conditionField->db_column})) === 'new') {
+                $asset->{$conditionField->db_column} = 'Used';
+                $asset::withoutEvents(fn (): bool => (bool) $asset->save());
             }
-
-            if ($isConditionChanged) {
-                $asset::withoutEvents(function () use ($asset) {
-                    $asset->save();
-                });
-                \Illuminate\Support\Facades\Log::info("UNRWA Automation: Asset {$asset->asset_tag} condition automatically updated from New to Used during Checkin.");
-            }
-            // ========================================================================
 
             // Update the location of any child assets
             Asset::where('assigned_type', Asset::class)

@@ -27,6 +27,8 @@
         show_column_search="true"
         show_advanced_search="true"
         buttons="accessoryButtons"
+        :reorderable_columns="request()->routeIs('accessories.index')"
+        :column_order_key="request()->routeIs('accessories.index') ? 'accessories' : null"
         api_url="{{ $route }}"
         export_filename="export-{{ str_slug($name) }}-accessories-{{ date('Y-m-d') }}"
     />

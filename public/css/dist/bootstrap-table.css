@@ -357,6 +357,15 @@ div.fixed-table-scroll-outer {
  *
  */
 /*##### the dragtable stuff #####*/
+.snipe-column-reorder-hint {
+    margin: 0 0 8px;
+    font-size: 12px;
+}
+
+.snipe-table[data-reorderable-columns="true"] .th-inner {
+    cursor: move;
+}
+
 .dragtable-sortable {
     list-style-type: none; margin: 0; padding: 0; -moz-user-select: none;
 }

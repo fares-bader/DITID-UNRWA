@@ -28,6 +28,8 @@
         show_column_search="true"
         show_advanced_search="true"
         buttons="assetButtons"
+        :reorderable_columns="request()->routeIs('hardware.index')"
+        :column_order_key="request()->routeIs('hardware.index') ? 'assets' : null"
         api_url="{{ $route }}"
         export_filename="export-{{ str_slug($name) }}-assets-{{ date('Y-m-d') }}"
     />

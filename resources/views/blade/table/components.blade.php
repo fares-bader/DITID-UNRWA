@@ -22,6 +22,8 @@
         show_column_search="true"
         show_advanced_search="true"
         buttons="componentButtons"
+        :reorderable_columns="request()->routeIs('components.index')"
+        :column_order_key="request()->routeIs('components.index') ? 'components' : null"
         api_url="{{ $route }}"
         export_filename="export-{{ str_slug($name) }}-components-{{ date('Y-m-d') }}"
     />

@@ -10,6 +10,8 @@
     'fixed_right_number' => null,
     'sort_order' => 'asc',
     'sort_field' => 'name',
+    'reorderable_columns' => false,
+    'column_order_key' => null,
 ])
 
 @aware(['name'])
@@ -20,6 +22,13 @@
      was pulled from the bundle — its clone-and-overlay approach
      misplaced tooltips when the container reflowed and drifted in
      height with long-content rows. --}}
+@if ($reorderable_columns)
+    <p class="text-muted snipe-column-reorder-hint">
+        <i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i>
+        {{ trans('general.reorder_columns_help') }}
+    </p>
+@endif
+
 <table
     role="table"
     @class([
@@ -27,7 +36,7 @@
         'snipe-table--sticky-right-' . $fixed_right_number => (bool) $fixed_right_number,
         'snipe-table--sticky-left-' . $fixed_number => (bool) $fixed_number,
     ])
-    data-cookie-id-table="{{ $name }}ListingTable"
+    data-cookie-id-table="{{ $column_order_key ? 'user-'.(auth()->id() ?? 'guest').'-'.$column_order_key : $name.'ListingTable' }}"
     data-id-table="{{ $name }}ListingTable"
     data-sort-order="{{ $sort_order }}"
     data-toolbar="#{{ Illuminate\Support\Str::camel($name) }}Toolbar"
@@ -36,6 +45,7 @@
     data-selected-count-id="#{{ Illuminate\Support\Str::camel($name) }}SelectedCount"
     id="{{ $name }}ListingTable"
     data-show-columns-search="{{ $show_column_search }}"
+    data-reorderable-columns="{{ filter_var($reorderable_columns, FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false' }}"
     data-show-advanced-search="{{ $show_advanced_search }}"
     {{-- Deeplinking piggybacks on advanced search: if a page opts a table into
          the modal-driven advanced search, it also gets shareable ?filter[...] URLs. --}}

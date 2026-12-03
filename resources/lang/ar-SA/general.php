@@ -1171,4 +1171,5 @@ return [
     'inventory_type_consumables' => 'المواد الاستهلاكية',
     'inventory_type_components' => 'المكوّنات',
 
+    'reorder_columns_help' => 'اسحب عناوين الأعمدة لتغيير ترتيبها. سيُحفظ الترتيب لهذا الجدول في هذا المتصفح.',
 ];

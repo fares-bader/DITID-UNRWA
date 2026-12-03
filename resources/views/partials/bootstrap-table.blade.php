@@ -795,7 +795,8 @@
                         'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                     }
                 },
-                // reorderableColumns: true,
+                reorderableColumns: data_with_default('reorderable-columns', false),
+                dragaccept: 'th[data-field]:not([data-field="checkbox"]):not([data-field="actions"]):not([data-field="available_actions"]):not([data-field="checkincheckout"]):not([data-field="change"])',
                 // buttonsPrefix: "btn",
                 addrbar: {{ (config('session.bs_table_addrbar') == 'true') ? 'true' : 'false'}}, // deeplink search phrases, sorting, etc
                 advancedSearch: data_with_default('advanced-search', true),

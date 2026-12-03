@@ -1201,5 +1201,6 @@ return [
     'inventory_type_consumables' => 'Consumables',
     'inventory_type_components' => 'Components',
     'parent_department' => 'Parent department',
+    'reorder_columns_help' => 'Drag column headings to change their order. Your layout is saved for this table in this browser.',
     // ============================================
 ];

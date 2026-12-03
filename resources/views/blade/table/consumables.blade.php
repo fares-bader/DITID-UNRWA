@@ -21,6 +21,8 @@
         show_column_search="true"
         show_advanced_search="true"
         buttons="consumableButtons"
+        :reorderable_columns="request()->routeIs('consumables.index')"
+        :column_order_key="request()->routeIs('consumables.index') ? 'consumables' : null"
         api_url="{{ $route }}"
         export_filename="export-{{ str_slug($name) }}-consumables-{{ date('Y-m-d') }}"
     />

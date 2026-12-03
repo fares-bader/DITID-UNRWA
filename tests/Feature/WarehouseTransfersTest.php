@@ -306,8 +306,14 @@ class WarehouseTransfersTest extends TestCase
             ->assertSee('Warehouse Sender')
             ->assertSee('Warehouse Approver');
 
-        $this->get(route('warehouse-transfers.index'))
-            ->assertOk()
+        $indexResponse = $this->get(route('warehouse-transfers.index'))->assertOk();
+
+        $this->assertMatchesRegularExpression(
+            '/<span>\s*'.preg_quote(trans('general.warehouse_transfers'), '/').'/',
+            $indexResponse->getContent()
+        );
+
+        $indexResponse
             ->assertSee(trans('general.warehouse_transfer_sent_by'))
             ->assertSee(trans('general.warehouse_transfer_approved_by'))
             ->assertSee('Warehouse Sender')
