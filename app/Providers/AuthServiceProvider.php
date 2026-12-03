@@ -34,6 +34,7 @@ use App\Policies\CustomFieldPolicy;
 use App\Policies\CustomFieldsetPolicy;
 use App\Policies\DepartmentPolicy;
 use App\Policies\DepreciationPolicy;
+use App\Policies\InventoryDashboardPolicy;
 use App\Policies\LicensePolicy;
 use App\Policies\LocationPolicy;
 use App\Policies\MaintenancePolicy;
@@ -230,9 +231,8 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('document_center.download_signed', function ($user) {
             return $user->hasAccess('document_center.download_signed') || $user->hasAccess('admin');
         });
-        Gate::define('inventory_dashboard.view', function ($user) {
-            return $user->hasAccess('inventory_dashboard.view') || $user->hasAccess('admin');
-        });
+        Gate::define('inventory_dashboard.view', [InventoryDashboardPolicy::class, 'view']);
+        Gate::define('inventory_dashboard.manage_warehouses', [InventoryDashboardPolicy::class, 'manageWarehouses']);
         Gate::define('load_notes.print', function ($user) {
             return $user->hasAccess('load_notes.print') || $user->hasAccess('admin');
         });

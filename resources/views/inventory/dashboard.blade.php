@@ -74,18 +74,43 @@
             <p>{{ trans('general.inventory_dashboard_intro') }}</p>
         </div>
     </header>
+    <section class="box box-default" aria-labelledby="inventory-warehouse-scope-title">
+        <div class="box-body">
+            <form method="GET" action="{{ route('inventory.dashboard') }}" class="row">
+                <input type="hidden" name="type" value="{{ $type }}">
+                <input type="hidden" name="group_by" value="{{ $groupBy }}">
+                <div class="col-sm-8 form-group" style="margin-bottom:0">
+                    <label id="inventory-warehouse-scope-title" for="inventory-warehouse-scope"><i class="fas fa-warehouse" aria-hidden="true"></i> {{ trans('general.inventory_warehouse_scope') }}</label>
+                    @if(! $canViewAllInventory && $warehouses->count() === 1)
+                        <p id="inventory-warehouse-scope" class="form-control-static"><strong>{{ $warehouses->first()->name }}</strong></p>
+                    @else
+                        <select id="inventory-warehouse-scope" name="warehouse" class="form-control">
+                            <option value="">{{ $canViewAllInventory ? trans('general.inventory_all_system') : trans('general.inventory_all_allowed_warehouses') }}</option>
+                            @foreach($warehouses as $warehouse)
+                                <option value="{{ $warehouse->id }}" @selected($selectedWarehouse === (int) $warehouse->id)>{{ $warehouse->name }}</option>
+                            @endforeach
+                        </select>
+                    @endif
+                    <p class="help-block" style="margin-bottom:0">{{ trans('general.inventory_warehouse_scope_help') }}</p>
+                </div>
+                @if($canViewAllInventory || $warehouses->count() > 1)
+                    <div class="col-sm-4" style="padding-top:25px"><button type="submit" class="btn btn-primary"><i class="fas fa-filter" aria-hidden="true"></i> {{ trans('general.inventory_show_warehouse') }}</button></div>
+                @endif
+            </form>
+        </div>
+    </section>
     <p class="inventory-metrics-note" role="note"><i class="fas fa-circle-info" aria-hidden="true"></i> {{ trans('general.inventory_metrics_overlap_help') }}</p>
 
     <section class="inventory-cards" aria-label="{{ trans('general.inventory_quick_access') }}">
         @foreach ($availableTypes as $inventoryType)
             @php
                 $cardIcons = ['assets' => 'fa-laptop', 'cmdb' => 'fa-network-wired', 'licenses' => 'fa-key', 'accessories' => 'fa-headphones', 'consumables' => 'fa-box-open', 'components' => 'fa-microchip'];
-                $cardUrls = ['assets' => route('hardware.index'), 'cmdb' => route('cmdb.objects.index'), 'licenses' => route('licenses.index'), 'accessories' => route('accessories.index'), 'consumables' => route('consumables.index'), 'components' => route('components.index')];
+                $cardUrl = route('inventory.dashboard', ['type' => $inventoryType, 'warehouse' => $selectedWarehouse]);
                 $cardSummary = $summary[$inventoryType];
                 $typeLabel = trans('general.inventory_type_'.$inventoryType);
                 $numberFontSize = static fn ($value): float => max(11, 18 - max(0, strlen((string) abs((int) $value)) - 3) * 1.5);
             @endphp
-            <a class="inventory-card" href="{{ $cardUrls[$inventoryType] }}" aria-label="{{ $typeLabel }}; {{ trans('general.inventory_total') }}: {{ number_format($cardSummary['total']) }}; {{ $inventoryType === 'cmdb' ? trans('general.inventory_unlinked') : trans('general.inventory_remaining') }}: {{ number_format($cardSummary['remaining']) }}; {{ $inventoryType === 'assets' ? trans('general.inventory_unavailable').': '.number_format($cardSummary['unavailable']).'; ' : '' }}{{ $inventoryType === 'cmdb' ? trans('general.inventory_linked') : trans('general.inventory_issued') }}: {{ number_format($cardSummary['issued']) }}; {{ trans('general.inventory_in_warehouse') }} ({{ trans('general.inventory_warehouse_overlap_short') }}): {{ $cardSummary['warehouse'] === null ? trans('general.inventory_not_applicable') : number_format($cardSummary['warehouse']) }}">
+            <a class="inventory-card" href="{{ $cardUrl }}" aria-label="{{ $typeLabel }}; {{ trans('general.inventory_total') }}: {{ number_format($cardSummary['total']) }}; {{ $inventoryType === 'cmdb' ? trans('general.inventory_unlinked') : trans('general.inventory_remaining') }}: {{ number_format($cardSummary['remaining']) }}; {{ $inventoryType === 'assets' ? trans('general.inventory_unavailable').': '.number_format($cardSummary['unavailable']).'; ' : '' }}{{ $inventoryType === 'cmdb' ? trans('general.inventory_linked') : trans('general.inventory_issued') }}: {{ number_format($cardSummary['issued']) }}; {{ trans('general.inventory_in_warehouse') }} ({{ trans('general.inventory_warehouse_overlap_short') }}): {{ $cardSummary['warehouse'] === null ? trans('general.inventory_not_applicable') : number_format($cardSummary['warehouse']) }}">
                 <span class="inventory-card-head">
                     <span class="inventory-card-icon"><i class="fas {{ $cardIcons[$inventoryType] }}" aria-hidden="true"></i></span>
                     <span class="inventory-card-heading">
@@ -116,6 +141,7 @@
         <div class="box-body">
             <p class="text-muted">{{ trans('general.inventory_filter_scope_help') }}</p>
             <form method="GET" action="{{ route('inventory.dashboard') }}" class="inventory-filter-grid">
+                <input type="hidden" name="warehouse" value="{{ $selectedWarehouse }}">
                 <div class="form-group">
                     <label for="inventory-type">{{ trans('general.inventory_type') }}</label>
                     <select class="form-control" id="inventory-type" name="type">
@@ -180,24 +206,15 @@
                     <select class="form-control" id="inventory-status" name="status">
                         <option value="">{{ trans('general.all') }}</option>
                         @foreach ($filterOptions['statuses'] as $key => $status)
-                            @php($statusValue = is_object($status) ? $status->id : $key)
-                            @php($statusLabel = is_object($status) ? $status->name : $status)
+                            @php $statusValue = is_object($status) ? $status->id : $key; @endphp
+                            @php $statusLabel = is_object($status) ? $status->name : $status; @endphp
                             <option value="{{ $statusValue }}" @selected($filters['status'] === (string) $statusValue)>{{ $statusLabel }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="inventory-warehouse">{{ trans('general.warehouse_location') }}</label>
-                    <select class="form-control" id="inventory-warehouse" name="warehouse" @disabled(in_array($type, ['cmdb', 'licenses'], true))>
-                        <option value="">{{ trans('general.all') }}</option>
-                        @foreach ($filterOptions['warehouses'] as $warehouse)
-                            <option value="{{ $warehouse->id }}" @selected($filters['warehouse'] === (string) $warehouse->id)>{{ $warehouse->name }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div class="inventory-filter-actions">
                     <button class="btn btn-primary" type="submit"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> {{ trans('general.search') }}</button>
-                    <a class="btn btn-default" href="{{ route('inventory.dashboard', ['type' => $type, 'group_by' => $groupBy]) }}">{{ trans('general.inventory_clear_filters') }}</a>
+                    <a class="btn btn-default" href="{{ route('inventory.dashboard', ['type' => $type, 'group_by' => $groupBy, 'warehouse' => $selectedWarehouse]) }}">{{ trans('general.inventory_clear_filters') }}</a>
                 </div>
             </form>
         </div>
@@ -206,6 +223,7 @@
     <section class="box box-default" aria-labelledby="inventory-groups-title">
         <div class="box-header with-border">
             <h2 class="box-title" id="inventory-groups-title"><i class="fas fa-layer-group" aria-hidden="true"></i> {{ trans('general.inventory_group_summary') }} &middot; {{ trans('general.inventory_'.$groupBy) }}</h2>
+            @if($canViewAllInventory)
             <div class="box-tools pull-right">
                 @if ($type === 'assets')
                     @can('create', \App\Models\Asset::class)
@@ -225,6 +243,7 @@
                     <a class="btn btn-primary btn-sm" href="{{ route('components.index') }}"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ trans('general.inventory_quick_access') }}</a>
                 @endif
             </div>
+            @endif
         </div>
         <div class="box-body">
             @if ($groups->count())
@@ -248,7 +267,7 @@
                         </thead>
                         <tbody>
                             @foreach ($groups as $group)
-                                @php($groupQuery = array_merge(request()->except(['page', 'group']), ['type' => $type, 'group_by' => $groupBy, 'group' => (string) $group->group_key]))
+                                @php $groupQuery = array_merge(request()->except(['page', 'group']), ['type' => $type, 'group_by' => $groupBy, 'group' => (string) $group->group_key]); @endphp
                                 <tr>
                                     <td><a class="inventory-group-link" href="{{ route('inventory.dashboard', $groupQuery) }}#inventory-details"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ $group->group_name }}</a></td>
                                     <td class="text-right inventory-number">{{ number_format($group->item_count) }}</td>
@@ -306,7 +325,7 @@
                             <tbody>
                                 @foreach ($items as $item)
                                     <tr>
-                                        <td><a href="{{ $item['url'] }}">{{ $item['name'] }}</a></td>
+                                        <td>@if($item['url'])<a href="{{ $item['url'] }}">{{ $item['name'] }}</a>@else{{ $item['name'] }}@endif</td>
                                         <td>{{ $item['model'] }}</td>
                                         <td>{{ $item['category'] }}</td>
                                         <td>{{ $item['supplier'] }}</td>

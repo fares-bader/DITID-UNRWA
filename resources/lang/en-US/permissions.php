@@ -599,7 +599,7 @@ return [
     ],
     'inventory-dashboard' => [
         'name' => 'Inventory Dashboard',
-        'note' => 'Allows access to the inventory summary dashboard. Inventory details remain limited by each item type permission.',
+        'note' => 'Along with this permission, the user must manage a warehouse or have individual warehouse access selected on the user permissions tab. This permission does not grant system-wide inventory access. Administrators can view all inventory.',
     ],
     'inventory-dashboardview' => [
         'name' => 'View Inventory Dashboard',

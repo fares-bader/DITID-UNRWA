@@ -1192,6 +1192,20 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         return $this->hasMany(Location::class, 'manager_id');
     }
 
+    public function inventoryDashboardWarehouseGrants(): BelongsToMany
+    {
+        return $this->belongsToMany(Location::class, 'inventory_dashboard_warehouse_user', 'user_id', 'location_id')->withTimestamps();
+    }
+
+    public function inventoryDashboardWarehouses(): Builder
+    {
+        return Location::query()->where('is_warehouse', true)
+            ->when(! $this->hasAccess('admin'), fn (Builder $warehouses) => $warehouses->where(function (Builder $locations): void {
+                $locations->where('manager_id', $this->id)
+                    ->orWhereIn('locations.id', $this->inventoryDashboardWarehouseGrants()->select('locations.id'));
+            }));
+    }
+
     /**
      * Establishes the user -> groups relationship
      *

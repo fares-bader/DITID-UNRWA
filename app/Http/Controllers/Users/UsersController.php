@@ -19,6 +19,7 @@ use App\Models\Component;
 use App\Models\Consumable;
 use App\Models\Group;
 use App\Models\License;
+use App\Models\Location;
 use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\CurrentInventory;
@@ -89,7 +90,10 @@ class UsersController extends Controller
 
         $user = new User;
 
-        return view('users/edit', compact('groups', 'userGroups', 'permissions', 'userPermissions'))
+        $inventoryWarehouses = auth()->user()->can('inventory_dashboard.manage_warehouses', $user)
+            ? Location::where('is_warehouse', true)->orderBy('name')->get(['id', 'name']) : collect();
+
+        return view('users/edit', compact('groups', 'userGroups', 'permissions', 'userPermissions', 'inventoryWarehouses'))
             ->with('user', $user);
     }
 
@@ -166,6 +170,9 @@ class UsersController extends Controller
 
         if ($user->save()) {
             $user->syncCompaniesWithLogging(Company::getIdsForCurrentUser($companyIds));
+            if ($request->hasAny(['inventory_warehouse_access_present', 'inventory_warehouse_ids'])) {
+                $user->inventoryDashboardWarehouseGrants()->sync($request->input('inventory_warehouse_ids') ?? []);
+            }
 
             if (($user->activated == '1') && ($user->email != '') && ($request->input('send_welcome') == '1')) {
 
@@ -237,7 +244,10 @@ class UsersController extends Controller
             $userPermissions = Helper::selectedPermissionsArray($permissions, $user->permissions);
             $permissions = $this->filterDisplayable($permissions);
 
-            return view('users/edit', compact('user', 'groups', 'userGroups', 'permissions', 'userPermissions'))->with('item', $user);
+            $inventoryWarehouses = auth()->user()->can('inventory_dashboard.manage_warehouses', $user)
+                ? Location::where('is_warehouse', true)->orderBy('name')->get(['id', 'name']) : collect();
+
+            return view('users/edit', compact('user', 'groups', 'userGroups', 'permissions', 'userPermissions', 'inventoryWarehouses'))->with('item', $user);
         }
 
     }
@@ -351,6 +361,10 @@ class UsersController extends Controller
 
         if ($user->save()) {
             $user->syncCompaniesWithLogging(Company::getIdsForCurrentUser($companyIds));
+
+            if ($request->hasAny(['inventory_warehouse_access_present', 'inventory_warehouse_ids'])) {
+                $user->inventoryDashboardWarehouseGrants()->sync($request->input('inventory_warehouse_ids') ?? []);
+            }
 
             // Redirect to the user page
             return Helper::getRedirectOption($request, $user->id, 'Users')

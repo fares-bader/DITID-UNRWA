@@ -633,6 +633,30 @@
 
                     <x-tabs.pane name="permissions">
 
+                        @can('inventory_dashboard.manage_warehouses', $user)
+                            @php
+                                $grantedInventoryWarehouses = (array) old('inventory_warehouse_ids', old('inventory_warehouse_access_present') ? [] : ($user->exists ? $user->inventoryDashboardWarehouseGrants()->pluck('locations.id')->all() : []));
+                            @endphp
+                            <fieldset class="col-md-12">
+                                <legend>{{ trans('general.inventory_warehouse_access') }}</legend>
+                                <p class="help-block">{{ trans('general.inventory_warehouse_access_help') }}</p>
+                                <input type="hidden" name="inventory_warehouse_access_present" value="1">
+                                <div class="form-group {{ $errors->has('inventory_warehouse_ids') || $errors->has('inventory_warehouse_ids.*') ? 'has-error' : '' }}">
+                                    <label for="inventory-warehouse-ids" class="col-md-3 control-label">{{ trans('general.inventory_allowed_warehouses') }}</label>
+                                    <div class="col-md-9">
+                                        <select name="inventory_warehouse_ids[]" id="inventory-warehouse-ids" class="select2 form-control" multiple style="width:100%">
+                                            @foreach($inventoryWarehouses ?? [] as $inventoryWarehouse)
+                                                <option value="{{ $inventoryWarehouse->id }}" @selected(in_array($inventoryWarehouse->id, $grantedInventoryWarehouses))>{{ $inventoryWarehouse->name }}</option>
+                                            @endforeach
+                                        </select>
+                                        @foreach($errors->get('inventory_warehouse_ids*') as $warehouseErrors)
+                                            @foreach($warehouseErrors as $warehouseError)<span class="help-block">{{ $warehouseError }}</span>@endforeach
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </fieldset>
+                        @endcan
+
                         <x-form.legend help_text="{{ trans('permissions.use_groups') }}"/>
 
               @if (auth()->user()->isAdmin() && !auth()->user()->isSuperUser())

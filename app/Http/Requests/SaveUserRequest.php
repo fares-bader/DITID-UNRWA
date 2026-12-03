@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Rules\UserCannotSwitchCompaniesIfItemsAssigned;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class SaveUserRequest extends FormRequest
@@ -18,6 +19,12 @@ class SaveUserRequest extends FormRequest
      */
     public function authorize()
     {
+        if ($this->hasAny(['inventory_warehouse_access_present', 'inventory_warehouse_ids'])) {
+            $target = $this->route('user');
+
+            return $this->user()?->can('inventory_dashboard.manage_warehouses', $target instanceof User ? $target : new User) ?? false;
+        }
+
         return true;
     }
 
@@ -40,6 +47,9 @@ class SaveUserRequest extends FormRequest
             'company_ids' => 'nullable|array',
             'company_ids.*' => 'integer|exists:companies,id',
             'location_id' => 'nullable|integer|exists:locations,id|fmcs_location',
+            'inventory_warehouse_access_present' => ['sometimes', 'accepted'],
+            'inventory_warehouse_ids' => ['nullable', 'array'],
+            'inventory_warehouse_ids.*' => ['integer', 'distinct', Rule::exists('locations', 'id')->where('is_warehouse', true)->whereNull('deleted_at')],
         ];
 
         switch ($this->method()) {
