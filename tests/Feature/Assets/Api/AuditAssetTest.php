@@ -110,6 +110,19 @@ class AuditAssetTest extends TestCase
         $this->assertEquals($future, $asset->next_audit_date);
     }
 
+    public function test_legacy_asset_audit_returns_a_standard_error_for_unknown_key(): void
+    {
+        $this->actingAsForApi(User::factory()->auditAssets()->create())
+            ->postJson(route('api.asset.audit.legacy'), [
+                'audit_by_field' => 'asset_tag',
+                'audit_key' => 'UNKNOWN-ASSET-TAG',
+            ])
+            ->assertOk()
+            ->assertStatusMessageIs('error')
+            ->assertJsonPath('payload.audit_by_field', 'Asset Tag')
+            ->assertJsonPath('payload.audit_key', 'UNKNOWN-ASSET-TAG');
+    }
+
     public function test_asset_audit_is_saved()
     {
         $asset = Asset::factory()->create(['next_audit_date' => now()->subMonth()->toDateString()]);

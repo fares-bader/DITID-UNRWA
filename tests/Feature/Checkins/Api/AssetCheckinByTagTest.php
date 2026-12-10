@@ -8,6 +8,19 @@ use Tests\TestCase;
 
 class AssetCheckinByTagTest extends TestCase
 {
+    public function test_checkin_by_tag_route_name_points_to_body_based_endpoint(): void
+    {
+        $this->assertSame(
+            '/api/v1/hardware/checkinbytag',
+            route('api.asset.checkinbytag', [], false)
+        );
+
+        $this->assertSame(
+            'api/v1/hardware/bytag/{any}/checkin',
+            app('router')->getRoutes()->getByName('api.assets.checkin.bytag')->uri()
+        );
+    }
+
     public function test_checking_in_asset_by_tag_requires_correct_permission()
     {
         $asset = Asset::factory()->assignedToUser()->create();

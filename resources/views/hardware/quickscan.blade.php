@@ -213,8 +213,8 @@
                     }
                     $('input#audit_key').val('');
                 },
-                error: function (data) {
-                    handleAuditFail(data, audit_key);
+                error: function (xhr) {
+                    handleAuditFail(xhr.responseJSON || {}, audit_key, xhr.status);
                 },
                 complete: function () {
                     $('#audit-loader').hide();
@@ -224,20 +224,31 @@
             return false;
         });
 
-        function handleAuditFail(data) {
+        function handleAuditFail(data, fallbackAuditKey, statusCode) {
             @if ($user?->enable_sounds)
                 var audio = new Audio('{{ config('app.url') }}/sounds/error.mp3');
                 audio.play();
             @endif
 
-            let messages = '';
-            if ((data.messages) && (data.messages)) {
-                for (let x in data.messages) {
-                    messages += data.messages[x];
-                }
+            data = data || {};
+            var payload = data.payload || {};
+            var auditByField = payload.audit_by_field || $('#audit_by_field option:selected').text();
+            var displayedAuditKey = payload.audit_key || fallbackAuditKey || '';
+            var messages = data.messages || @json(trans('general.something_went_wrong'));
+
+            if (typeof messages === 'object') {
+                messages = Object.keys(messages).map(function (key) {
+                    var value = messages[key];
+
+                    return Array.isArray(value) ? value.join(', ') : String(value);
+                }).join(' ');
             }
 
-            $('#audited tbody').prepend("<tr class='danger'><td>" + data.payload.audit_by_field + ': ' + data.payload.audit_key + "</td><td>" + messages + "</td><td></td><td></td><td><i class='fas fa-times' style='font-size:18px;'></i></td></tr>");
+            if (! messages && statusCode) {
+                messages = @json(trans('general.something_went_wrong'));
+            }
+
+            $('#audited tbody').prepend("<tr class='danger'><td>" + auditByField + ': ' + displayedAuditKey + "</td><td>" + messages + "</td><td></td><td></td><td><i class='fas fa-times' style='font-size:18px;'></i></td></tr>");
         }
 
         function incrementOnSuccess() {

@@ -536,7 +536,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
                 Api\AssetsController::class,
                 'checkinbytag',
             ]
-        )->name('api.asset.checkinbytag');
+        )->name('api.assets.checkin.bytag');
 
         Route::post('checkinbytag',
             [

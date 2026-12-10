@@ -1832,6 +1832,35 @@ class AssetsController extends Controller
     }
 
     /**
+     * Format an applyAssetAudit() result into the legacy single-asset audit
+     * response body. The payload is the audit-specific structure built by
+     * applyAssetAudit(), rather than the full Asset model.
+     */
+    private function formatSingleAuditResponse(array $result): array
+    {
+        if (! $result['success']) {
+            return Helper::formatStandardApiResponse('error', $result['payload'], $result['errors']);
+        }
+
+        return Helper::formatStandardApiResponse('success', $result['payload'], trans($result['message']));
+    }
+
+    /**
+     * Turn an applyAssetAudit() result into a per-row bulk-envelope entry.
+     */
+    private function buildAuditRowResult(int $id, array $result): array
+    {
+        $formatted = $this->formatSingleAuditResponse($result);
+
+        return [
+            'id' => $id,
+            'status' => $formatted['status'],
+            'messages' => $formatted['messages'],
+            'payload' => $formatted['payload'],
+        ];
+    }
+
+    /**
      * Returns JSON listing of all requestable assets
      *
      * @author [A. Gianotto] [<snipe@snipe.net>]
