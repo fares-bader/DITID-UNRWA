@@ -16,9 +16,13 @@ use Tests\TestCase;
 
 class AssetCheckoutTest extends TestCase
 {
+    private Location $destinationLocation;
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->destinationLocation = Location::factory()->create();
 
         Event::fake([CheckoutableCheckedOut::class]);
     }
@@ -47,6 +51,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', Asset::factory()->create()), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertForbidden();
     }
@@ -57,6 +62,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', 1000), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertStatusMessageIs('error');
     }
@@ -69,6 +75,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $assetAlreadyCheckedOut), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertStatusMessageIs('error');
     }
@@ -108,6 +115,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $assetInCompanyA), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $userInCompanyB->id,
+                'destination_location' => Location::factory()->for($companyA)->create()->id,
             ])
             ->assertOk()
             ->assertStatusMessageIs('error')
@@ -143,6 +151,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.assets.checkout.bytag', $assetInCompanyA->asset_tag), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $userInCompanyB->id,
+                'destination_location' => Location::factory()->for($companyA)->create()->id,
             ])
             ->assertOk()
             ->assertStatusMessageIs('error')
@@ -247,6 +256,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $asset), [
                 'checkout_to_type' => $type,
                 'assigned_'.$type => $target->id,
+                'destination_location' => $expectedLocation?->id ?? Location::factory()->create()->id,
                 'status_id' => $newStatus->id,
                 'checkout_at' => '2024-04-01',
                 'expected_checkin' => '2024-04-08',
@@ -298,6 +308,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $assetInCompanyC), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $target->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertOk()
             ->assertStatusMessageIs('success');
@@ -324,6 +335,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $assetInCompanyC), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $target->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertOk()
             ->assertStatusMessageIs('error')
@@ -350,6 +362,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $assetInCompany), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $target->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertOk()
             ->assertStatusMessageIs('success');
@@ -371,6 +384,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => $this->destinationLocation->id,
             ]);
 
         $asset->refresh();
@@ -387,6 +401,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $targetUser->id,
+                'destination_location' => $this->destinationLocation->id,
                 'requestable' => 0,
             ])
             ->assertStatusMessageIs('success');
@@ -403,6 +418,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $targetUser->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertStatusMessageIs('success');
 
@@ -423,6 +439,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $nullCompanyAsset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $companiedUser->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertOk()
             ->assertStatusMessageIs('error')
@@ -444,6 +461,7 @@ class AssetCheckoutTest extends TestCase
             ->postJson(route('api.asset.checkout', $nullCompanyAsset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $companiedUser->id,
+                'destination_location' => $this->destinationLocation->id,
             ])
             ->assertOk()
             ->assertStatusMessageIs('success');

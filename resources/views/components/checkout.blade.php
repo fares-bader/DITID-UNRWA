@@ -24,6 +24,7 @@
                 <x-form.static :label="trans('general.category')">{!! $snipe_component->category->present()->formattedNameLink !!}</x-form.static>
             @endif
 
+            <h3 class="workspace-section-title"><i class="fas fa-user-check" aria-hidden="true"></i>{{ trans('general.workspace_assignment') }}</h3>
             @include ('partials.forms.edit.asset-select', ['translated_name' => trans('general.select_asset'), 'fieldname' => 'asset_id', 'company_id' => $snipe_component->company_id, 'required' => 'true', 'value' => old('asset_id')])
 
             <x-input.quantity

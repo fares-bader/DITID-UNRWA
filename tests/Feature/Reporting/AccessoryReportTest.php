@@ -17,7 +17,7 @@ class AccessoryReportTest extends TestCase
 
     public function test_export_returns_csv_with_correct_headers()
     {
-        $this->actingAs(User::factory()->canViewReports()->create())
+        $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/accessories'))
             ->assertOk()
             ->assertHeader('content-type', 'text/csv; charset=utf-8');
@@ -27,7 +27,7 @@ class AccessoryReportTest extends TestCase
     {
         $accessory = Accessory::factory()->create(['name' => 'Test Widget', 'qty' => 10]);
 
-        $this->actingAs(User::factory()->canViewReports()->create())
+        $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/accessories'))
             ->assertOk()
             ->assertSeeTextInStreamedResponse('Test Widget');
@@ -37,7 +37,7 @@ class AccessoryReportTest extends TestCase
     {
         $accessory = Accessory::factory()->create(['name' => 'Categorized Item', 'qty' => 5]);
 
-        $this->actingAs(User::factory()->canViewReports()->create())
+        $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/accessories'))
             ->assertOk()
             ->assertSeeTextInStreamedResponse($accessory->category->name);
@@ -47,7 +47,7 @@ class AccessoryReportTest extends TestCase
     {
         Accessory::factory()->count(3)->create();
 
-        $response = $this->actingAs(User::factory()->canViewReports()->create())
+        $response = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/accessories'));
 
         $response->assertOk();
@@ -60,7 +60,7 @@ class AccessoryReportTest extends TestCase
     {
         $accessory = Accessory::factory()->create(['name' => 'Qty Check', 'qty' => 8]);
 
-        $response = $this->actingAs(User::factory()->canViewReports()->create())
+        $response = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/accessories'));
 
         $response->assertOk();

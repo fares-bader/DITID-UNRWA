@@ -244,7 +244,7 @@ class License extends Depreciable
         if ($oldSeats > $newSeats) {
 
             // Need to delete seats... lets see if if we have enough.
-            $seatsAvailableForDelete = $license->licenseseats()->whereNull('assigned_to')->whereNull('asset_id')->limit($change);
+            $seatsAvailableForDelete = $license->licenseseats()->withoutTransferReservations()->whereNull('assigned_to')->whereNull('asset_id')->limit($change);
 
             if ($change > $seatsAvailableForDelete->count()) {
                 Session::flash('error', trans('admin/licenses/message.assoc_users'));
@@ -650,6 +650,7 @@ class License extends Depreciable
     public function availCount()
     {
         return $this->licenseSeatsRelation()
+            ->withoutTransferReservations()
             ->whereNull('asset_id')
             ->whereNull('assigned_to')
             ->where('unreassignable_seat', '=', false)
@@ -668,6 +669,7 @@ class License extends Depreciable
     public function numRemaining()
     {
         return $this->licenseSeatsRelation()
+            ->withoutTransferReservations()
             ->whereNull('asset_id')
             ->whereNull('assigned_to')
             ->where('unreassignable_seat', '=', false)
@@ -825,6 +827,7 @@ class License extends Depreciable
     public function freeSeat(bool $lock = false)
     {
         return $this->licenseseats()
+            ->withoutTransferReservations()
             ->whereNull('deleted_at')
             ->where('unreassignable_seat', '=', false)
             ->where(function ($query) {
@@ -847,7 +850,7 @@ class License extends Depreciable
      */
     public function freeSeats()
     {
-        return $this->hasMany(LicenseSeat::class)->whereNull('assigned_to')->whereNull('deleted_at')->whereNull('asset_id');
+        return $this->hasMany(LicenseSeat::class)->withoutTransferReservations()->whereNull('assigned_to')->whereNull('deleted_at')->whereNull('asset_id');
     }
 
     /**

@@ -22,6 +22,7 @@
                     <x-slot:header>{{ $item->title }}</x-slot:header>
                 @endif
 
+                <h3 class="workspace-section-title"><i class="fas fa-screwdriver-wrench" aria-hidden="true"></i>{{ trans('general.information') }}</h3>
                 <x-form.row
                     :label="trans('general.name')"
                     :$item
@@ -83,6 +84,7 @@
                     </x-slot:input>
                 </x-form.row>
 
+                <h3 class="workspace-section-title"><i class="fas fa-calendar" aria-hidden="true"></i>{{ trans('general.workspace_schedule') }}</h3>
                 <x-form.row
                     :label="trans('admin/maintenances/form.start_date')"
                     name="start_date"
@@ -124,6 +126,7 @@
                     :default_now="false"
                 />
 
+                <h3 class="workspace-section-title"><i class="fas fa-receipt" aria-hidden="true"></i>{{ trans('general.workspace_cost') }}</h3>
                 <x-input.supplier-select
                     :label="trans('general.supplier')"
                     name="supplier_id"

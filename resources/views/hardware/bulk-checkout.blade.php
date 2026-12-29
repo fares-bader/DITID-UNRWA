@@ -9,15 +9,6 @@
 {{-- Page content --}}
 @section('content')
 
-    <style>
-        .input-group { padding-left: 0px !important; }
-        .unrwa-fieldset { margin-bottom: 35px; }
-        .unrwa-legend { font-size: 16px; font-weight: 600; padding-bottom: 10px; margin-bottom: 20px; }
-        .unrwa-legend i { margin-right: 8px; }
-        .unrwa-highlight { border-left: 4px solid #f39c12; padding: 15px 15px 1px 15px; margin-bottom: 15px; background: rgba(243, 156, 18, 0.04); border-radius: 0 4px 4px 0; }
-        .unrwa-automation { border-left: 4px solid #3c8dbc; padding: 15px 15px 1px 15px; margin-bottom: 15px; background: rgba(60, 141, 188, 0.04); border-radius: 0 4px 4px 0; }
-    </style>
-
     <x-container columns="2">
         <x-page-column class="col-md-7">
 
@@ -26,13 +17,14 @@
                 <!-- Hidden Fields for Automation & Logic -->
                 <input type="hidden" name="checkout_to_type" value="user">
 
-                <x-box header="{{ trans('admin/hardware/form.tag') }} (Bulk Mode)">
+                <x-box header="{{ trans('admin/hardware/general.bulk_checkout') }}">
 
                     <!-- ============================================== -->
                     <!-- SECTION 1: ASSETS INFO -->
                     <!-- ============================================== -->
+                    <x-selection-count />
                     <fieldset class="unrwa-fieldset">
-                        <legend class="unrwa-legend"><i class="fas fa-boxes text-primary"></i> Selected Assets</legend>
+                        <legend class="unrwa-legend"><i class="fas fa-boxes text-primary"></i> {{ trans('general.assets') }}</legend>
 
                         @include ('partials.forms.edit.asset-select', [
                             'translated_name' => trans('general.assets'),
@@ -59,21 +51,16 @@
                     <!-- SECTION 1B: OTHER CHECKOUT ITEMS -->
                     <!-- ============================================== -->
                     <fieldset class="unrwa-fieldset">
-                        <legend class="unrwa-legend"><i class="fas fa-cubes text-primary"></i> Selected Accessories / Consumables / Components / Licenses</legend>
+                        <legend class="unrwa-legend"><i class="fas fa-cubes text-primary"></i> {{ trans('general.workspace_other') }}</legend>
 
-                        @foreach ([
-                            'accessories' => ['label' => 'Accessories', 'endpoint' => 'accessories', 'placeholder' => 'Select Accessories'],
-                            'consumables' => ['label' => 'Consumables', 'endpoint' => 'consumables', 'placeholder' => 'Select Consumables'],
-                            'components' => ['label' => 'Components', 'endpoint' => 'components', 'placeholder' => 'Select Components'],
-                            'licenses' => ['label' => 'Licenses', 'endpoint' => 'licenses', 'placeholder' => 'Select Licenses'],
-                        ] as $itemType => $itemConfig)
+                        @foreach (['accessories', 'consumables', 'components', 'licenses'] as $itemType)
                             <div class="form-group">
-                                <label class="col-md-3 control-label">{{ $itemConfig['label'] }}</label>
+                                <label class="col-md-3 control-label" for="selected_{{ $itemType }}">{{ trans('general.'.$itemType) }}</label>
                                 <div class="col-md-7">
                                     <select
                                         class="js-data-ajax select2 bulk-mixed-item"
-                                        data-endpoint="{{ $itemConfig['endpoint'] }}"
-                                        data-placeholder="{{ $itemConfig['placeholder'] }}"
+                                        data-endpoint="{{ $itemType }}"
+                                        data-placeholder="{{ trans('general.'.$itemType) }}"
                                         data-item-type="{{ $itemType }}"
                                         name="selected_{{ $itemType }}[]"
                                         id="selected_{{ $itemType }}"
@@ -91,20 +78,20 @@
                     <!-- SECTION 2: ASSIGNMENT DETAILS -->
                     <!-- ============================================== -->
                     <fieldset class="unrwa-fieldset">
-                        <legend class="unrwa-legend"><i class="fas fa-users text-primary"></i> Assignment Details</legend>
+                        <legend class="unrwa-legend"><i class="fas fa-users text-primary"></i> {{ trans('general.workspace_assignment') }}</legend>
 
                         <x-input.user-select :label="trans('general.user')" name="assigned_user" :selected="old('assigned_user')" />
                         
                         <div class="unrwa-highlight">
                             @include ('partials.forms.edit.location-select', [
-                                'translated_name' => 'Destination (Exists In)', 
+                                'translated_name' => trans('general.workspace_destination'),
                                 'fieldname' => 'destination_location', 
                                 'required' => true,
                                 'style' => ''
                             ])
                             <div class="form-group">
                                 <div class="col-md-9 col-md-offset-3">
-                                    <p class="help-block text-warning" style="margin-top: -5px;"><i class="fas fa-exclamation-circle"></i> Mandatory: Physical destination where these assets will reside.</p>
+                                    <p class="help-block text-warning" style="margin-top: -5px;"><i class="fas fa-exclamation-circle"></i> {{ trans('general.workspace_destination_help') }}</p>
                                 </div>
                             </div>
                         </div>
@@ -115,13 +102,13 @@
                     <!-- SECTION 3: LOGISTICS & DISPATCH -->
                     <!-- ============================================== -->
                     <fieldset class="unrwa-fieldset">
-                        <legend class="unrwa-legend"><i class="fas fa-truck-loading text-primary"></i> Logistics & Dispatch</legend>
+                        <legend class="unrwa-legend"><i class="fas fa-truck-loading text-primary"></i> {{ trans('general.workspace_dispatch') }}</legend>
 
                         <x-form.row :label="trans('admin/hardware/form.checkout_date')" name="checkout_at" type="datetimepicker" input_div_class="col-md-5" />
 
                         <x-form.row :label="trans('admin/hardware/form.expected_checkin')" name="expected_checkin" type="datetimepicker" :default_now="false" input_div_class="col-md-5" />
 
-                        <x-form.row label="SAP PO Number" name="contract_po_number">
+                        <x-form.row :label="trans('general.workspace_po')" name="contract_po_number">
                             <x-slot:input>
                                 <div class="input-group col-md-8">
                                     <span class="input-group-addon"><i class="fas fa-file-invoice"></i></span>
@@ -130,7 +117,7 @@
                             </x-slot:input>
                         </x-form.row>
 
-                        <x-form.row label="Driver's Name" name="driver_name">
+                        <x-form.row :label="trans('general.workspace_driver')" name="driver_name">
                             <x-slot:input>
                                 <div class="input-group col-md-8">
                                     <span class="input-group-addon"><i class="fas fa-id-card"></i></span>
@@ -139,7 +126,7 @@
                             </x-slot:input>
                         </x-form.row>
 
-                        <x-form.row label="Wagon / Track No." name="vehicle_number">
+                        <x-form.row :label="trans('general.workspace_vehicle')" name="vehicle_number">
                             <x-slot:input>
                                 <div class="input-group col-md-8">
                                     <span class="input-group-addon"><i class="fas fa-car"></i></span>
@@ -158,27 +145,27 @@
                     <!-- SECTION 4: AUTOMATION & NOTES -->
                     <!-- ============================================== -->
                     <fieldset class="unrwa-fieldset" style="margin-bottom: 0;">
-                        <legend class="unrwa-legend"><i class="fas fa-mail-bulk text-primary"></i> Automation & Notes</legend>
+                        <legend class="unrwa-legend"><i class="fas fa-mail-bulk text-primary"></i> {{ trans('general.workspace_delivery') }}</legend>
 
                         <div class="unrwa-automation">
                             <div class="form-group">
-                                <label class="col-md-3 control-label">Email Bulk Note</label>
+                                <label class="col-md-3 control-label" for="send_pdf_email">{{ trans('general.workspace_mail') }}</label>
                                 <div class="col-md-9">
                                     <label style="cursor: pointer; font-weight: 600; margin-top: 5px;">
                                         <input type="checkbox" value="1" name="send_pdf_email" id="send_pdf_email" {{ old('send_pdf_email') ? 'checked' : '' }} class="minimal">
-                                        Send Bulk PDF Load Note to the user automatically
+                                        {{ trans('general.workspace_send') }}
                                     </label>
                                 </div>
                             </div>
 
                             <div class="form-group {{ $errors->has('cc_email') ? 'has-error' : '' }}">
-                                <label for="cc_email" class="col-md-3 control-label">CC Email</label>
+                                <label for="cc_email" class="col-md-3 control-label">{{ trans('general.workspace_copy') }}</label>
                                 <div class="col-md-8">
                                     <div class="input-group">
                                         <span class="input-group-addon"><i class="fas fa-envelope"></i></span>
                                         <input class="form-control" type="email" name="cc_email" id="cc_email" value="{{ old('cc_email') }}" placeholder="security@unrwa.org">
                                     </div>
-                                    <p class="help-block" style="font-size: 11.5px; margin-top: 5px;">Optional. Works only if the checkbox above is checked.</p>
+                                    <p class="help-block" style="font-size: 11.5px; margin-top: 5px;">{{ trans('general.workspace_copy_help') }}</p>
                                 </div>
                             </div>
                         </div>
@@ -219,7 +206,7 @@
 @stop
 
 @section('moar_scripts')
-<script>
+<script nonce="{{ csrf_token() }}">
 (function () {
     'use strict';
 
@@ -234,6 +221,10 @@
         var $container = $('#' + itemType + '_quantities');
         var selected = $select.select2('data') || [];
 
+        const quantities = new Map();
+        $container.find('input').each(function () {
+            quantities.set(this.name, this.value);
+        });
         $container.empty();
 
         selected.forEach(function (item) {
@@ -245,16 +236,14 @@
             var min = 1;
             var max = remaining !== null ? remaining : 999999;
 
-            $container.append(
-                '<div class="input-group" style="margin-bottom:6px">' +
-                    '<span class="input-group-addon" style="width:65%; text-align:left; white-space:normal">' +
-                        $('<div>').text(item.text).html() +
-                    '</span>' +
-                    '<input type="number" class="form-control" name="mixed_quantities[' + itemType + '][' + item.id + ']"' +
-                        ' min="' + min + '" max="' + max + '" value="1" required' +
-                        ' aria-label="Quantity for ' + $('<div>').text(item.text).html() + '">' +
-                '</div>'
-            );
+            const name = 'mixed_quantities[' + itemType + '][' + item.id + ']';
+            const row = $('<div>', {class: 'input-group workspace-quantity'}).appendTo($container);
+            $('<span>', {class: 'input-group-addon', text: item.text}).appendTo(row);
+            $('<input>', {
+                type: 'number', class: 'form-control', name, min, max, required: true,
+                value: quantities.get(name) ?? 1,
+                'aria-label': @json(trans('general.quantity')) + ' ' + item.text
+            }).appendTo(row);
         });
     });
 })();

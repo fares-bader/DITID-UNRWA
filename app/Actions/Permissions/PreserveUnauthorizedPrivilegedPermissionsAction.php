@@ -29,6 +29,11 @@ final class PreserveUnauthorizedPrivilegedPermissionsAction
         }
 
         if ((! $authenticatedUser->isAdmin()) && (! $authenticatedUser->isSuperUser())) {
+            if (array_key_exists('cmdb.locations.all', $originalPermissions)) {
+                $requestedPermissions['cmdb.locations.all'] = $originalPermissions['cmdb.locations.all'];
+            } else {
+                unset($requestedPermissions['cmdb.locations.all']);
+            }
             if (array_key_exists('admin', $originalPermissions)) {
                 $requestedPermissions['admin'] = $originalPermissions['admin'];
             } else {

@@ -23,7 +23,7 @@ class ListingColumnReorderingTest extends TestCase
                 ->assertOk()
                 ->assertSee('data-reorderable-columns="true"', false)
                 ->assertSee('data-cookie-id-table="user-'.$user->id.'-'.$tableKey.'"', false)
-                ->assertSee(trans('general.reorder_columns_help'));
+                ->assertDontSee(trans('general.reorder_columns_help'));
         }
     }
 }

@@ -59,13 +59,9 @@
     @unless ($hideNewButton)
         <div class="col-md-1 col-sm-1 text-left">
             @can('create', User::class)
-                <a
-                    href="{{ route('modal.show', 'user') }}"
-                    data-toggle="modal"
-                    data-target="#createModal"
-                    data-select="{{ $id }}"
-                    class="btn btn-sm btn-theme"
-                >{{ trans('button.new') }}</a>
+                <x-button.icon icon="plus" class="btn-sm btn-theme" :href="route('modal.show', 'user')"
+                    :label="trans('button.var.create', ['item_type' => trans('general.user')])"
+                    data-toggle="modal" data-target="#createModal" data-select="{{ $id }}" />
             @endcan
         </div>
     @endunless

@@ -8,11 +8,10 @@
 
 @can('view', $item)
     @if ($count > 0)
-        <a href="{{ $route }}" class="btn btn-sm btn-primary hidden-print" data-tooltip="true" title="{{ $tooltip }}" aria-label="{{ $tooltip }}">
-             <x-icon type="print"/>
-             @if ($wide=='true')
+        <x-button.icon icon="print" :label="$tooltip" :href="$route" class="btn-sm btn-primary">
+            @if ($wide == 'true')
                 {{ trans('general.print') }}
             @endif
-        </a>
+        </x-button.icon>
     @endif
 @endcan

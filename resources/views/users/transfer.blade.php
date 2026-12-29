@@ -5,10 +5,6 @@
     @parent
 @stop
 
-@section('header_right')
-    <x-button.info-panel-toggle hide-on-xs/>
-@endsection
-
 @section('content')
 
     <x-container columns="2">

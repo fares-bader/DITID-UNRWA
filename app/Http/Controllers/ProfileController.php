@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Account\DownloadAgreementAction;
+use App\Actions\Account\GetEmployeeInventoryAction;
 use App\Http\Requests\ImageUploadRequest;
+use App\Http\Requests\PrintEmployeeInventoryRequest;
 use App\Models\Actionlog;
-use App\Models\Asset;
 use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\CurrentInventory;
@@ -16,7 +18,6 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
@@ -40,6 +41,14 @@ class ProfileController extends Controller
         $user = auth()->user();
 
         return view('account/profile', compact('user'));
+    }
+
+    public function printAgreements(Request $request): View
+    {
+        $user = $request->user();
+        $rows = $user->eulas()->where('filename', '!=', '')->orderByDesc('id')->get();
+
+        return view('account.agreements', compact('user', 'rows'));
     }
 
     /**
@@ -216,22 +225,20 @@ class ProfileController extends Controller
      *
      * @since [v6.0.12]
      */
-    public function printInventory(): View
+    public function printInventory(PrintEmployeeInventoryRequest $request): View
     {
-        $userId = auth()->id();
+        $user = $request->user();
+        $rows = GetEmployeeInventoryAction::run($user, $user);
+        $type = $request->validated('type', 'all');
+        $items = $request->validated('items');
+        if ($items !== null) {
+            $rows = $rows->whereInStrict('key', $items);
+        } elseif ($type !== 'all') {
+            $rows = $rows->where('type', $type);
+        }
+        $stale = $items !== null && $rows->count() !== count(array_unique($items));
 
-        $show_user = User::withInventoryRelations($userId)->first();
-
-        $indirectItemsCount =
-            $show_user->assets->flatMap->assignedAssets->count()
-            + $show_user->assets->flatMap->components->count()
-            + $show_user->assets->flatMap->licenses->count()
-            + $show_user->assets->flatMap->assignedAccessories->count();
-
-        return view('users.print')
-            ->with('users', [$show_user])
-            ->with('indirectItemsCount', $indirectItemsCount)
-            ->with('settings', Setting::getSettings());
+        return view('account.statement', compact('user', 'rows', 'type', 'items', 'stale'));
     }
 
     /**
@@ -261,7 +268,7 @@ class ProfileController extends Controller
         return redirect()->back()->with('success', trans('admin/users/general.user_notified'));
     }
 
-    public function getStoredEula($filename): Response|BinaryFileResponse|RedirectResponse
+    public function getStoredEula(string $filename): Response|BinaryFileResponse|RedirectResponse
     {
         $filename = basename((string) $filename);
 
@@ -284,15 +291,6 @@ class ProfileController extends Controller
             $this->authorize('view', $logentry->target);
         }
 
-        if (config('filesystems.default') == 's3_private') {
-            return redirect()->away(Storage::disk('s3_private')->temporaryUrl('private_uploads/eula-pdfs/'.$filename, now()->addMinutes(5)));
-        }
-
-        if (Storage::exists('private_uploads/eula-pdfs/'.$filename)) {
-            return response()->download(config('app.private_uploads').'/eula-pdfs/'.$filename);
-        }
-
-        return redirect()->back()->with('error', trans('general.file_does_not_exist'));
-
+        return DownloadAgreementAction::run($logentry, request()->boolean('original'));
     }
 }

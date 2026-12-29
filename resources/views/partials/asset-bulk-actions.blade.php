@@ -1,4 +1,4 @@
-<div id="{{ (isset($id_divname)) ? $id_divname : 'assetsBulkEditToolbar' }}" style="min-width:400px">
+<div id="{{ (isset($id_divname)) ? $id_divname : 'assetsBulkEditToolbar' }}" class="table-bulk-wrapper">
     <form
     method="POST"
     action="{{ route('hardware.bulkedit.show') }}"
@@ -11,12 +11,7 @@
     {{-- The sort and order will only be used if the cookie is actually empty (like on first-use) --}}
     <input name="sort" type="hidden" value="assets.id">
     <input name="order" type="hidden" value="asc">
-    <label for="bulk_actions">
-        <span class="sr-only">
-            {{ trans('button.bulk_actions') }}
-        </span>
-    </label>
-    <select name="bulk_actions" class="form-control select2" aria-label="bulk_actions" style="min-width: 350px !important;">
+    <select name="bulk_actions" class="form-control select2" aria-label="{{ trans('button.bulk_actions') }}">
         @if ((isset($status)) && ($status == 'Deleted'))
             @can('delete', \App\Models\Asset::class)
                 <option value="restore">{{trans('button.restore')}}</option>

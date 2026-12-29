@@ -28,6 +28,7 @@ class BulkAssetCheckoutTest extends TestCase
                 'selected_assets' => [1],
                 'checkout_to_type' => 'user',
                 'assigned_user' => $target->id,
+                'destination_location' => Location::factory()->create()->id,
                 'assigned_asset' => null,
                 'checkout_at' => null,
                 'expected_checkin' => null,
@@ -52,6 +53,7 @@ class BulkAssetCheckoutTest extends TestCase
                 'selected_assets' => $assets->pluck('id')->toArray(),
                 'checkout_to_type' => 'user',
                 'assigned_user' => $user->id,
+                'destination_location' => Location::factory()->create()->id,
                 'assigned_asset' => null,
                 'checkout_at' => $checkoutAt,
                 'expected_checkin' => $expectedCheckin,
@@ -92,6 +94,7 @@ class BulkAssetCheckoutTest extends TestCase
                 ],
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create(['email' => 'someone@example.com'])->id,
+                'destination_location' => Location::factory()->create()->id,
                 'assigned_asset' => null,
                 'checkout_at' => null,
                 'expected_checkin' => null,
@@ -121,6 +124,7 @@ class BulkAssetCheckoutTest extends TestCase
                 'selected_assets' => $assets->pluck('id')->toArray(),
                 'checkout_to_type' => 'user',
                 'assigned_user' => $targetUser->id,
+                'destination_location' => Location::factory()->create()->id,
             ]);
 
         $assets->each(function (Asset $asset) {
@@ -139,6 +143,7 @@ class BulkAssetCheckoutTest extends TestCase
                 'selected_assets' => [$requestableAsset->id, $nonRequestableAsset->id],
                 'checkout_to_type' => 'user',
                 'assigned_user' => $targetUser->id,
+                'destination_location' => Location::factory()->create()->id,
                 'requestable' => '1',
             ]);
 
@@ -202,6 +207,7 @@ class BulkAssetCheckoutTest extends TestCase
                 ],
                 'checkout_to_type' => $type,
                 "assigned_$type" => $target->id,
+                'destination_location' => Location::factory()->create()->id,
             ]);
 
         // ensure bulk checkout is blocked
@@ -229,6 +235,7 @@ class BulkAssetCheckoutTest extends TestCase
                 ],
                 'checkout_to_type' => $type,
                 "assigned_$type" => $target->id,
+                'destination_location' => Location::factory()->create()->id,
             ]);
 
         $this->assertEquals(
@@ -261,6 +268,7 @@ class BulkAssetCheckoutTest extends TestCase
                 'selected_assets' => $assets->pluck('id')->toArray(),
                 'checkout_to_type' => 'user',
                 'assigned_user' => $user->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertRedirect(route('hardware.index'));
     }
@@ -276,6 +284,7 @@ class BulkAssetCheckoutTest extends TestCase
                 'selected_assets' => $assets->pluck('id')->toArray(),
                 'checkout_to_type' => 'user',
                 'assigned_user' => $user->id,
+                'destination_location' => Location::factory()->create()->id,
                 'redirect_option' => 'bulk_checkout',
             ])
             ->assertRedirect(route('hardware.bulkcheckout.show'));
@@ -296,6 +305,7 @@ class BulkAssetCheckoutTest extends TestCase
                 'selected_assets' => [$asset->id],
                 'checkout_to_type' => $type,
                 $field => $target,
+                'destination_location' => $type === 'user' ? Location::factory()->create()->id : null,
             ]);
 
         $stored = session('checkout_to_type');

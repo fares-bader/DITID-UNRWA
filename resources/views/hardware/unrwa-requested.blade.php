@@ -1,6 +1,6 @@
 @extends('layouts/default')
 
-@section('title', 'Manage UNRWA Requests')
+@section('title', trans('general.unrwa_manage_requests'))
 
 @section('content')
 <div class="row">
@@ -75,29 +75,34 @@
 
         <div class="box box-default">
             <div class="box-header with-border">
-                <h3 class="box-title"><i class="fas fa-list-alt"></i> UNRWA Equipment Requests</h3>
+                <h3 class="box-title"><i class="fas fa-list-alt"></i> {{ trans('general.request_equipment') }}</h3>
             </div>
             <div class="box-body">
-                <div class="row request-filters">
-                    <div class="col-sm-6 form-group">
-                        <label for="request-search">Search requests</label>
-                        <input type="search" id="request-search" class="form-control" placeholder="Person, category, model, notes or request number">
+                <form class="workflow-filters" method="get" action="{{ route('unrwa.requests.manage') }}">
+                    <div class="form-group">
+                        <label for="request-search">{{ trans('general.request_search_label') }}</label>
+                        <input type="search" name="q" value="{{ $search }}" maxlength="191" id="request-search" class="form-control" placeholder="{{ trans('general.request_search_help') }}">
                     </div>
-                    <div class="col-sm-3 form-group">
-                        <label for="request-status-filter">Status</label>
-                        <select id="request-status-filter" class="form-control">
-                            <option value="">All statuses</option><option value="pending">Pending</option><option value="fulfilled">Fulfilled</option><option value="canceled">Canceled</option>
+                    <div class="form-group">
+                        <label for="request-status-filter">{{ trans('general.status') }}</label>
+                        <select id="request-status-filter" name="status" class="form-control">
+                            <option value="">{{ trans('general.request_all_statuses') }}</option>
+                            @foreach(['Pending','Fulfilled','Canceled'] as $option)
+                                <option value="{{ $option }}" @selected($status === $option)>{{ trans('general.unrwa_request_status_'.strtolower($option)) }}</option>
+                            @endforeach
                         </select>
                     </div>
-                    <div class="col-sm-3 form-group">
+                    <div class="form-group">
                         <label for="request-group-filter">{{ trans('general.unrwa_group_filter') }}</label>
-                        <select id="request-group-filter" class="form-control">
+                        <select id="request-group-filter" name="group" class="form-control">
                             <option value="">{{ trans('general.unrwa_group_filter_all') }}</option>
-                            <option value="grouped">{{ trans('general.unrwa_group_filter_linked') }}</option>
-                            <option value="individual">{{ trans('general.unrwa_group_filter_unlinked') }}</option>
+                            <option value="grouped" @selected($group === 'grouped')>{{ trans('general.unrwa_group_filter_linked') }}</option>
+                            <option value="individual" @selected($group === 'individual')>{{ trans('general.unrwa_group_filter_unlinked') }}</option>
                         </select>
                     </div>
-                </div>
+                    <button type="submit" class="btn btn-primary">{{ trans('general.search') }}</button>
+                    <a href="{{ route('unrwa.requests.manage') }}" class="btn btn-default">{{ trans('general.cmdb_report_clear') }}</a>
+                </form>
                 
                 <form action="{{ route('unrwa.requests.bulk-fulfill') }}" method="POST" id="bulkFulfillForm">
                     @csrf
@@ -106,8 +111,9 @@
                     @can('checkout', \App\Models\Asset::class)
                     <div style="margin-bottom: 15px;">
                         <button type="button" id="btnBulkFulfill" class="btn btn-success">
-                            <i class="fas fa-check-double"></i> Fulfill Selected Requests (Unified Load Note)
+                            <i class="fas fa-check-double"></i> {{ trans('general.request_bulk_fulfill') }} (<span id="request-selection-count">0</span>)
                         </button>
+                        <button type="button" id="clear-requests" class="btn btn-default" style="display:none">{{ trans('general.clear_selected_rows') }}</button>
                     </div>
                     @endcan
                     @endcan
@@ -118,27 +124,27 @@
 <thead>
                                 <tr>
                                     <th style="width: 30px;"></th>
-                                    <th>ID</th>
-                                    <th>Priority</th>
-                                    <th>Requested By</th>
-                                    <th>Category</th>
-                                    <th>Specific Model</th>
-                                    <th>Req. Qty</th>
-                                    <th>In Stock</th>
-                                    <th>Status</th>
+                                    <th>{{ trans('general.id') }}</th>
+                                    <th>{{ trans('general.unrwa_request_priority') }}</th>
+                                    <th>{{ trans('general.unrwa_request_requested_by') }}</th>
+                                    <th>{{ trans('general.category') }}</th>
+                                    <th>{{ trans('general.unrwa_request_requested_model') }}</th>
+                                    <th>{{ trans('general.unrwa_request_requested_quantity') }}</th>
+                                    <th>{{ trans('general.request_available') }}</th>
+                                    <th>{{ trans('general.status') }}</th>
                                     <th>{{ trans('general.unrwa_batch_column') }}</th>
-                                    <th>Date Requested</th>
-                                    <th>Notes</th>
-                                    <th class="text-right">Actions</th>
+                                    <th>{{ trans('general.unrwa_request_submitted_on') }}</th>
+                                    <th>{{ trans('general.notes') }}</th>
+                                    <th class="text-right">{{ trans('general.actions') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($requests as $req)
-                                    <tr class="request-record {{ $req->batch_groups->isNotEmpty() ? 'has-delivery-group' : '' }}" data-status="{{ strtolower($req->status) }}" data-grouped="{{ $req->batch_groups->isNotEmpty() ? 'yes' : 'no' }}" data-search="{{ strtolower($req->id.' '.($req->user?->display_name ?? '').' '.($req->category?->name ?? '').' '.($req->assetModel?->name ?? 'Any Model').' '.($req->notes ?? '').' '.$req->batch_search_term) }}" @if($req->batch_groups->isNotEmpty()) style="--request-group-color: {{ $req->batch_groups->first()->color }};" @endif>
+                                    <tr class="request-record {{ $req->batch_groups->isNotEmpty() ? 'has-delivery-group' : '' }}" @if($req->batch_groups->isNotEmpty()) style="--request-group-color: {{ $req->batch_groups->first()->color }};" @endif>
                                         <td>
                                             @if($req->status == 'Pending' && $req->available_count > 0 && $req->remaining_quantity > 0 && auth()->user()->can('unrwa_requests.fulfill') && auth()->user()->can('checkout', \App\Models\Asset::class))
                                                 <input type="checkbox" id="request-selection-{{ $req->id }}" name="request_ids[]" value="{{ $req->id }}" class="req-checkbox" data-user="{{ $req->user_id }}" style="transform: scale(1.3);">
-                                                <label class="sr-only" for="request-selection-{{ $req->id }}">Select request {{ $req->id }} by {{ $req->user?->display_name ?? 'Unknown' }}</label>
+                                                <label class="sr-only" for="request-selection-{{ $req->id }}">{{ trans('general.request_select_label', ['id' => $req->id, 'name' => $req->user?->display_name ?? '—']) }}</label>
                                             @endif
                                         </td>
                                         
@@ -156,20 +162,20 @@
                                             @endif
                                         </td>
                                         
-                                        <td>{{ $req->user ? $req->user->display_name : 'Unknown' }}</td>
+                                        <td>{{ $req->user ? $req->user->display_name : trans('general.request_not_known') }}</td>
                                         
-                                        <td style="font-weight: bold;">{{ $req->category ? $req->category->name : 'N/A' }}</td>
+                                        <td style="font-weight: bold;">{{ $req->category ? $req->category->name : '—' }}</td>
                                         
                                         <td>
                                             @if($req->assetModel) <span class="text-info">{{ $req->assetModel->name }}</span>
-                                            @else <span class="text-muted">Any Model</span> @endif
+                                            @else <span class="text-muted">{{ trans('general.request_any_model') }}</span> @endif
                                         </td>
                                         
                                         <td style="font-weight: bold; font-size: 14px;">{{ $req->quantity }}</td>
                                         
                                         <td style="font-weight: bold; font-size: 14px;">
                                             @if($req->status == 'Pending')
-                                                @if($req->available_count >= $req->quantity)
+                                                @if($req->available_count >= $req->remaining_quantity)
                                                     <span class="text-success"><i class="fas fa-check-circle"></i> {{ $req->available_count }}</span>
                                                 @else
                                                     <span class="text-danger"><i class="fas fa-times-circle"></i> {{ $req->available_count }}</span>
@@ -181,11 +187,11 @@
                                         
                                         <td>
                                             @if($req->status == 'Pending') 
-                                                @if($req->fulfilled_quantity > 0)<span class="label label-info">In progress {{ $req->fulfilled_quantity }}/{{ $req->quantity }}</span>@else<span class="label label-warning">Pending</span>@endif
+                                                @if($req->fulfilled_quantity > 0)<span class="label label-info">{{ trans('general.unrwa_request_status_in_progress') }} {{ $req->fulfilled_quantity }}/{{ $req->quantity }}</span>@else<span class="label label-warning">{{ trans('general.unrwa_request_status_pending') }}</span>@endif
                                             @elseif($req->status == 'Fulfilled') 
-                                                <span class="label label-success">Fulfilled</span>
+                                                <span class="label label-success">{{ trans('general.unrwa_request_status_fulfilled') }}</span>
                                             @else 
-                                                <span class="label label-default">{{ $req->status }}</span> 
+                                                <span class="label label-default">{{ trans('general.unrwa_request_status_'.strtolower($req->status)) }}</span>
                                             @endif
                                         </td>
 
@@ -206,7 +212,7 @@
                                         <td>{{ $req->created_at->format('Y-m-d H:i') }}</td>
                                         
                                         <td>
-                                            <button type="button" class="btn btn-default btn-sm" data-toggle="tooltip" title="{{ $req->notes ?: 'No notes provided' }}" aria-label="Request notes: {{ $req->notes ?: 'No notes provided' }}">
+                                            <button type="button" class="btn btn-default btn-sm" data-toggle="tooltip" title="{{ $req->notes ?: trans('general.unrwa_request_no_notes') }}" aria-label="{{ trans('general.notes') }} {{ $req->notes ?: trans('general.unrwa_request_no_notes') }}">
                                                 <i class="fas fa-comment"></i>
                                             </button>
                                         </td>
@@ -214,12 +220,12 @@
                                         <td class="text-right">
                                             @if($req->status == 'Pending')
                                                 @can('unrwa_requests.edit')
-                                                <button type="button" class="btn btn-sm btn-info" data-toggle="modal" data-target="#editModal{{ $req->id }}" title="Edit Request" aria-label="Edit request {{ $req->id }}">
+                                                <button type="button" class="btn btn-sm btn-info" data-toggle="modal" data-target="#editModal" data-request="{{ $req->id }}" data-url="{{ route('unrwa.requests.update', $req->id) }}" data-category="{{ $req->category_id }}" data-model="{{ $req->model_id }}" data-quantity="{{ $req->quantity }}" data-notes="{{ $req->notes }}" title="{{ trans('general.request_edit_label') }}" aria-label="{{ trans('general.request_edit_label') }} {{ $req->id }}">
                                                     <i class="fas fa-edit"></i>
                                                 </button>
                                                 @endcan
                                                 @can('unrwa_requests.cancel')
-                                                <button type="button" class="btn btn-sm btn-danger cancel-btn" data-url="{{ route('unrwa.requests.cancel', $req->id) }}" title="Reject Request" aria-label="Reject request {{ $req->id }}">
+                                                <button type="button" class="btn btn-sm btn-danger cancel-btn" data-url="{{ route('unrwa.requests.cancel', $req->id) }}" title="{{ trans('general.request_reject_label') }}" aria-label="{{ trans('general.request_reject_label') }} {{ $req->id }}">
                                                     <i class="fas fa-times"></i>
                                                 </button>
                                                 @endcan
@@ -229,7 +235,7 @@
                                                         <i class="fas fa-check" aria-hidden="true"></i>
                                                     </a>
                                                 @else
-                                                    <button type="button" class="btn btn-sm btn-default" disabled title="Not enough stock"><i class="fas fa-ban text-danger"></i></button>
+                                                    <button type="button" class="btn btn-sm btn-default" disabled title="{{ trans('general.request_no_stock') }}"><i class="fas fa-ban text-danger"></i></button>
                                                 @endif
 
                                             @elseif($req->status == 'Fulfilled' && $req->log_id)
@@ -241,39 +247,39 @@
                                                 @endcan
                                                 <!-- ========================================================= -->
                                             @else
-                                                <button type="button" class="btn btn-sm btn-default" disabled>Processed</button>
+                                            @if($req->status === 'Fulfilled')<span class="text-muted">{{ trans('general.original_note_missing') }}</span>@endif
                                             @endif
                                         </td>
                                     </tr>
 
                                 @empty
                                     <tr>
-                                        <td colspan="13" class="text-center text-muted">There are no equipment requests to display.</td>
+                                        <td colspan="13" class="text-center text-muted">{{ trans('general.request_empty') }}</td>
                                     </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
-                    <div class="mobile-request-cards" aria-label="Equipment requests">
+                    <div class="mobile-request-cards" aria-label="{{ trans('general.request_equipment') }}">
                         @if($requests->isEmpty())
-                            <div class="alert alert-info">There are no equipment requests to display.</div>
+                            <div class="alert alert-info">{{ trans('general.request_empty') }}</div>
                         @endif
                         @foreach($requests as $req)
-                            <article class="request-card {{ $req->batch_groups->isNotEmpty() ? 'has-delivery-group' : '' }}" data-status="{{ strtolower($req->status) }}" data-grouped="{{ $req->batch_groups->isNotEmpty() ? 'yes' : 'no' }}" data-search="{{ strtolower($req->id.' '.($req->user?->display_name ?? '').' '.($req->category?->name ?? '').' '.($req->assetModel?->name ?? 'Any Model').' '.($req->notes ?? '').' '.$req->batch_search_term) }}" @if($req->batch_groups->isNotEmpty()) style="--request-group-color: {{ $req->batch_groups->first()->color }};" @endif>
+                            <article class="request-card {{ $req->batch_groups->isNotEmpty() ? 'has-delivery-group' : '' }}" @if($req->batch_groups->isNotEmpty()) style="--request-group-color: {{ $req->batch_groups->first()->color }};" @endif>
                                 <div class="request-card-head">
-                                    <strong><a class="request-id-link" href="{{ route('unrwa.requests.show', $req->id) }}" aria-label="{{ trans('general.unrwa_request_view_details', ['id' => $req->id]) }}">Request #{{ $req->id }}</a> @if($req->parent_request_id)<small class="request-lineage"><span>{{ trans('general.unrwa_request_follow_up_badge') }}</span><bdi dir="ltr">{{ trans('general.unrwa_request_follow_up_chain', ['child' => $req->id, 'parent' => $req->parent_request_id]) }}</bdi></small>@endif</strong>
+                                    <strong><a class="request-id-link" href="{{ route('unrwa.requests.show', $req->id) }}" aria-label="{{ trans('general.unrwa_request_view_details', ['id' => $req->id]) }}">#{{ $req->id }}</a> @if($req->parent_request_id)<small class="request-lineage"><span>{{ trans('general.unrwa_request_follow_up_badge') }}</span><bdi dir="ltr">{{ trans('general.unrwa_request_follow_up_chain', ['child' => $req->id, 'parent' => $req->parent_request_id]) }}</bdi></small>@endif</strong>
                                     <span class="request-card-priority-status">
                                         @if($req->request_tier == 'Manager/Admin')
                                             <span class="request-priority-icon priority-manager" role="img" tabindex="0" data-toggle="tooltip" title="{{ trans('general.unrwa_priority_manager') }}" aria-label="{{ trans('general.unrwa_priority_manager') }}"><i class="fas fa-star" aria-hidden="true"></i></span>
                                         @else
                                             <span class="request-priority-icon priority-user" role="img" tabindex="0" data-toggle="tooltip" title="{{ trans('general.unrwa_priority_user') }}" aria-label="{{ trans('general.unrwa_priority_user') }}"><i class="fas fa-user" aria-hidden="true"></i></span>
                                         @endif
-                                        <span class="request-status-text">@if($req->status === 'Pending'){{ $req->fulfilled_quantity ? 'In progress' : 'Pending' }}@else{{ $req->status }}@endif</span>
+                                        <span class="request-status-text">@if($req->status === 'Pending'){{ $req->fulfilled_quantity ? trans('general.unrwa_request_status_in_progress') : trans('general.unrwa_request_status_pending') }}@else{{ trans('general.unrwa_request_status_'.strtolower($req->status)) }}@endif</span>
                                     </span>
                                 </div>
-                                <p><strong>Requested by:</strong> {{ $req->user?->display_name ?? 'Unknown' }}</p>
-                                <p><strong>Category:</strong> {{ $req->category?->name ?? 'N/A' }} · {{ $req->assetModel?->name ?? 'Any model' }}</p>
-                                <p><strong>Quantity:</strong> {{ $req->fulfilled_quantity }}/{{ $req->quantity }} completed · {{ $req->available_count }} available</p>
+                                <p><strong>{{ trans('general.unrwa_request_requested_by') }}</strong> {{ $req->user?->display_name ?? trans('general.request_not_known') }}</p>
+                                <p><strong>{{ trans('general.category') }}</strong> {{ $req->category?->name ?? '—' }} · {{ $req->assetModel?->name ?? trans('general.request_any_model') }}</p>
+                                <p><strong>{{ trans('general.quantity') }}</strong> {{ $req->fulfilled_quantity }}/{{ $req->quantity }} {{ trans('general.unrwa_request_fulfilled_quantity') }} @if($req->status === 'Pending') · {{ trans('general.request_available') }} {{ $req->available_count }} @endif</p>
                                 @foreach($req->batch_groups as $batchGroup)
                                     <div class="request-batch-group mobile-batch-group">
                                         <span class="request-batch-pill" role="group" style="--batch-color: {{ $batchGroup->color }};" data-toggle="tooltip" title="{{ trans('general.unrwa_batch_tooltip', ['requests' => $batchGroup->request_count, 'assets' => $batchGroup->asset_count]) }}" aria-label="{{ trans('general.unrwa_batch_tooltip', ['requests' => $batchGroup->request_count, 'assets' => $batchGroup->asset_count]) }}">
@@ -286,78 +292,74 @@
                                 <div class="request-card-actions">
                                     @if($req->status === 'Pending')
                                         @if($req->available_count > 0 && $req->remaining_quantity > 0)
-                                            <button type="button" class="btn btn-default btn-sm mobile-request-select" data-request-id="{{ $req->id }}" data-user="{{ $req->user_id }}" aria-pressed="false">Select</button>
+                                            <button type="button" class="btn btn-default btn-sm mobile-request-select" data-request-id="{{ $req->id }}" data-user="{{ $req->user_id }}" aria-pressed="false">{{ trans('general.select') }}</button>
                                             @can('unrwa_requests.fulfill')
                                             @can('checkout', \App\Models\Asset::class)
                                                 <a href="{{ route('unrwa.requests.fulfill', $req->id) }}" class="btn btn-success btn-sm" title="{{ trans('general.unrwa_fulfill_request', ['id' => $req->id]) }}" aria-label="{{ trans('general.unrwa_fulfill_request', ['id' => $req->id]) }}"><i class="fas fa-check" aria-hidden="true"></i></a>
                                             @endcan
                                             @endcan
                                         @endif
-                                        @can('unrwa_requests.edit')<button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#editModal{{ $req->id }}">Edit</button>@endcan
-                                        @can('unrwa_requests.cancel')<button type="button" class="btn btn-danger btn-sm cancel-btn" data-url="{{ route('unrwa.requests.cancel', $req->id) }}">Reject</button>@endcan
+                                        @can('unrwa_requests.edit')<button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#editModal" data-request="{{ $req->id }}" data-url="{{ route('unrwa.requests.update', $req->id) }}" data-category="{{ $req->category_id }}" data-model="{{ $req->model_id }}" data-quantity="{{ $req->quantity }}" data-notes="{{ $req->notes }}">{{ trans('general.request_edit_label') }}</button>@endcan
+                                        @can('unrwa_requests.cancel')<button type="button" class="btn btn-danger btn-sm cancel-btn" data-url="{{ route('unrwa.requests.cancel', $req->id) }}">{{ trans('general.request_reject') }}</button>@endcan
                                     @elseif($req->status === 'Fulfilled' && $req->log_id)
                                         @can('load_notes.print')<a href="{{ route('hardware.loadnote', $req->log_id) }}" target="_blank" rel="noopener" class="btn btn-default btn-sm" data-toggle="tooltip" title="{{ trans('general.unrwa_print_load_note') }}" aria-label="{{ trans('general.unrwa_print_request_load_note', ['id' => $req->id]) }}"><i class="fas fa-print" aria-hidden="true"></i></a>@endcan
+                                    @elseif($req->status === 'Fulfilled')
+                                        <span class="text-muted">{{ trans('general.original_note_missing') }}</span>
                                     @endif
                                 </div>
                             </article>
                         @endforeach
                     </div>
-                    <p id="request-no-results" class="alert alert-info" role="status" style="display:none">No requests match these filters.</p>
+                    {{ $requests->links() }}
                 </form> 
 
-                @foreach($requests as $req)
-                    @if($req->status == 'Pending')
-                        <div class="modal fade" id="editModal{{ $req->id }}" tabindex="-1" role="dialog" aria-labelledby="editModalTitle{{ $req->id }}">
-                            <div class="modal-dialog" role="document">
-                                <div class="modal-content">
-                                    <div class="modal-header bg-primary">
-                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                                        <h4 class="modal-title" id="editModalTitle{{ $req->id }}">Edit Request #{{ $req->id }}</h4>
+                @can('unrwa_requests.edit')
+                    <div class="modal fade" id="editModal" tabindex="-1" role="dialog" aria-labelledby="editModalTitle">
+                        <div class="modal-dialog" role="document">
+                            <form id="edit-request" class="modal-content" method="POST">
+                            @csrf
+                                <div class="modal-header bg-primary">
+                                    <button type="button" class="close" data-dismiss="modal" aria-label="{{ trans('general.close') }}"><span aria-hidden="true">&times;</span></button>
+                                    <h4 class="modal-title" id="editModalTitle">{{ trans('general.request_edit_label') }} #<span id="edit-request-id"></span></h4>
+                                </div>
+                                <div class="modal-body text-left">
+                                    <div class="form-group">
+                                        <label for="edit_cat">{{ trans('general.category') }}</label>
+                                        <select class="form-control edit-category" id="edit_cat" name="category_id" required>
+                                            @foreach($categories as $cat)
+                                                <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                            @endforeach
+                                        </select>
                                     </div>
-                                    <div class="modal-body text-left">
-                                        <div class="form-group">
-                                            <label for="edit_cat_{{ $req->id }}">Category</label>
-                                            <select class="form-control edit-category" id="edit_cat_{{ $req->id }}" required>
-                                                @foreach($categories as $cat)
-                                                    <option value="{{ $cat->id }}" {{ $req->category_id == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="edit_model_{{ $req->id }}">Model (Optional)</label>
-                                            <select class="form-control edit-model" id="edit_model_{{ $req->id }}">
-                                                <option value="">-- Any Model --</option>
-                                                @foreach($models as $model)
-                                                    <option value="{{ $model->id }}" {{ $req->model_id == $model->id ? 'selected' : '' }}>{{ $model->name }}</option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="edit_qty_{{ $req->id }}">Quantity</label>
-                                            <input type="number" class="form-control edit-qty" id="edit_qty_{{ $req->id }}" value="{{ $req->quantity }}" min="1" required>
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="edit_notes_{{ $req->id }}">Notes</label>
-                                            <textarea class="form-control edit-notes" id="edit_notes_{{ $req->id }}" rows="3">{{ $req->notes }}</textarea>
-                                        </div>
+                                    <div class="form-group">
+                                        <label for="edit_model">{{ trans('general.request_optional_model') }}</label>
+                                        <select class="form-control edit-model" id="edit_model" name="model_id">
+                                            <option value="">{{ trans('general.request_any_model') }}</option>
+                                            @foreach($models as $model)
+                                                <option value="{{ $model->id }}" data-category="{{ $model->category_id }}">{{ $model->name }}</option>
+                                            @endforeach
+                                        </select>
                                     </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-                                    @can('unrwa_requests.edit')<button type="button" class="btn btn-primary save-edit-btn" data-id="{{ $req->id }}" data-url="{{ route('unrwa.requests.update', $req->id) }}">Save Changes</button>@endcan
+                                    <div class="form-group">
+                                        <label for="edit_qty">{{ trans('general.quantity') }}</label>
+                                        <input type="number" class="form-control edit-qty" id="edit_qty" name="quantity" min="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="edit_notes">{{ trans('general.notes') }}</label>
+                                        <textarea class="form-control edit-notes" id="edit_notes" name="notes" rows="3"></textarea>
                                     </div>
                                 </div>
-                            </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-default" data-dismiss="modal">{{ trans('general.close') }}</button>
+                                        <button type="submit" class="btn btn-primary">{{ trans('general.save') }}</button>
+                                </div>
+                            </form>
                         </div>
-                    @endif
-                @endforeach
-                
-                
+                    </div>
+                @endcan
+
                 <form id="actionForm" method="POST" style="display: none;">
                     @csrf
-                    <input type="hidden" name="category_id" id="action_cat">
-                    <input type="hidden" name="model_id" id="action_model">
-                    <input type="hidden" name="quantity" id="action_qty">
-                    <input type="hidden" name="notes" id="action_notes">
                 </form>
 
             </div>
@@ -370,56 +372,53 @@
 <script nonce="{{ csrf_token() }}">
     $(document).ready(function() {
         $('[data-toggle="tooltip"]').tooltip();
-        function filterRequests() {
-            var query = ($('#request-search').val() || '').toLowerCase().trim();
-            var status = $('#request-status-filter').val();
-            var grouped = $('#request-group-filter').val();
-            $('.request-record, .request-card').each(function() {
-                var isGrouped = $(this).data('grouped') === 'yes';
-                var groupMatches = !grouped || (grouped === 'grouped' && isGrouped) || (grouped === 'individual' && !isGrouped);
-                var matches = (!query || String($(this).data('search')).indexOf(query) !== -1) && (!status || $(this).data('status') === status) && groupMatches;
-                $(this).toggle(matches);
+        var key = 'request-selection:' + @json(auth()->id()) + ':' + '{{ hash('sha256', serialize([$status, $group, $search])) }}';
+        var selectedRequests = new Map();
+        try {
+            if (new URLSearchParams(location.search).has('page')) {
+                selectedRequests = new Map(JSON.parse(sessionStorage.getItem(key) || '[]'));
+            }
+        } catch (error) { selectedRequests.clear(); }
+        function refreshSelection() {
+            $('.req-checkbox').each(function () {
+                this.checked = selectedRequests.has(this.value);
+                $('.mobile-request-select[data-request-id="' + this.value + '"]').attr('aria-pressed', this.checked)
+                    .text(this.checked ? @json(trans('general.request_selected')) : @json(trans('general.select')));
             });
-            $('#request-no-results').toggle($('.request-record:visible, .request-card:visible').length === 0);
+            $('#request-selection-count').text(selectedRequests.size);
+            $('#clear-requests').toggle(selectedRequests.size > 0);
+            try { sessionStorage.setItem(key, JSON.stringify(Array.from(selectedRequests))); } catch (error) {}
         }
-        $('#request-search, #request-status-filter, #request-group-filter').on('input change', filterRequests);
+        refreshSelection();
+        $('#clear-requests').on('click', function () { selectedRequests.clear(); refreshSelection(); $('#bulk-selection-message').empty(); });
         $('.mobile-request-select').on('click', function() {
             var $button = $(this);
             var $checkbox = $('#request-selection-' + $button.data('request-id'));
             $checkbox.prop('checked', !$checkbox.prop('checked')).trigger('change');
-            $button.attr('aria-pressed', $checkbox.prop('checked') ? 'true' : 'false').text($checkbox.prop('checked') ? 'Selected' : 'Select');
         });
         $(document).on('change', '.req-checkbox', function() {
-            $('#bulk-selection-message').text('');
+            if (this.checked) { selectedRequests.set(this.value, this.dataset.user); }
+            else { selectedRequests.delete(this.value); }
+            refreshSelection();
+            $('#bulk-selection-message').empty();
         });
 
         $(document).on('click', '#btnBulkFulfill', function(e) {
             e.preventDefault();
-            var selected = $('.req-checkbox:checked');
-            
-            if(selected.length === 0) {
-                $('#bulk-selection-message').text('Please select at least one pending request.');
+            if (!selectedRequests.size) {
+                $('#bulk-selection-message').text(@json(trans('general.request_select_one')));
                 return;
             }
-            
-            var userId = null;
-            var isValid = true;
-            
-            selected.each(function() {
-                var currentUserId = $(this).data('user');
-                if(userId === null) {
-                    userId = currentUserId;
-                } else if(userId !== currentUserId) {
-                    $('#bulk-selection-message').text('Select requests for one person at a time to create a unified load note.');
-                    isValid = false;
-                    return false;
-                }
-            });
-
-            if(isValid) {
-                $(this).html('<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Processing...').prop('disabled', true).attr('aria-busy', 'true');
-                $('#bulkFulfillForm').submit();
+            if (new Set(selectedRequests.values()).size !== 1) {
+                $('#bulk-selection-message').text(@json(trans('general.request_one_user')));
+                return;
             }
+            var form = $('#bulkFulfillForm');
+            form.find('.req-checkbox').removeAttr('name');
+            selectedRequests.forEach(function (user, id) {
+                $('<input>', {type: 'hidden', name: 'request_ids[]', value: id}).appendTo(form);
+            });
+            form.submit();
         });
 
         $(document).on('click', '.cancel-btn', function() {
@@ -431,18 +430,20 @@
             }
         });
 
-        $(document).on('click', '.save-edit-btn', function() {
-            var reqId = $(this).data('id');
-            var url = $(this).data('url');
-            
-            $('#action_cat').val($('#edit_cat_' + reqId).val());
-            $('#action_model').val($('#edit_model_' + reqId).val());
-            $('#action_qty').val($('#edit_qty_' + reqId).val());
-            $('#action_notes').val($('#edit_notes_' + reqId).val());
-
-            var $form = $('#actionForm');
-            $form.attr('action', url);
-            $form.submit();
+        $('#edit_cat').on('change', function () {
+            var category = this.value;
+            $('#edit_model').val('').find('option[data-category]').each(function () {
+                this.disabled = this.hidden = this.dataset.category !== category;
+            });
+        });
+        $('#editModal').on('show.bs.modal', function (event) {
+            var item = event.relatedTarget.dataset;
+            $('#edit-request').attr('action', item.url);
+            $('#edit-request-id').text(item.request);
+            $('#edit_cat').val(item.category).trigger('change');
+            $('#edit_model').val(item.model);
+            $('#edit_qty').val(item.quantity);
+            $('#edit_notes').val(item.notes);
         });
     });
 </script>

@@ -15,7 +15,8 @@
 {{-- Page content --}}
 @section('content')
 
-    <x-container columns="2">
+    <x-container columns="2" class="record-page">
+        <x-inventory-summary :item="$consumable" kind="consumables"/>
         <x-page-column class="col-md-9 main-panel">
             <x-tabs>
                 <x-slot:tabnav>

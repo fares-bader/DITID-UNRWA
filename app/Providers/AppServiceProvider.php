@@ -12,6 +12,7 @@ use App\Models\Location;
 use App\Models\Maintenance;
 use App\Models\Setting;
 use App\Models\SnipeSCIMConfig;
+use App\Models\UnrwaAssetRequest;
 use App\Models\User;
 use App\Observers\AccessoryObserver;
 use App\Observers\AssetModelObserver;
@@ -22,6 +23,7 @@ use App\Observers\LicenseObserver;
 use App\Observers\LocationObserver;
 use App\Observers\MaintenanceObserver;
 use App\Observers\SettingObserver;
+use App\Observers\UnrwaAssetRequestObserver;
 use App\Observers\UserObserver;
 use App\View\Composers\ImpersonationBannerComposer;
 use App\View\Composers\SidebarComposer;
@@ -91,6 +93,7 @@ class AppServiceProvider extends ServiceProvider
         Location::observe(LocationObserver::class);
         Maintenance::observe(MaintenanceObserver::class);
         Setting::observe(SettingObserver::class);
+        UnrwaAssetRequest::observe(UnrwaAssetRequestObserver::class);
         User::observe(UserObserver::class);
     }
 
@@ -101,6 +104,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
+        if ($this->app->environment('production')) {
+            config(['app.debug' => false, 'debugbar.enabled' => false]);
+        }
 
         if ($this->app->environment('local')) {
             $this->app->register(\Laravel\Telescope\TelescopeServiceProvider::class);

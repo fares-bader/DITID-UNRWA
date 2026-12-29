@@ -19,16 +19,15 @@
     <!-- col-md-8 -->
     <div class="{{ isset($container_classes) ? $container_classes : 'col-lg-8 col-lg-offset-2 col-md-10 col-md-offset-1 col-sm-12 col-sm-offset-0'}}">
 
-        <form id="create-form" class="form-horizontal" method="post" action="{{ (isset($formAction)) ? $formAction : \Request::url()  }}" autocomplete="off" role="form" enctype="multipart/form-data">
+        <form id="create-form" class="form-horizontal workspace-form" method="post" action="{{ (isset($formAction)) ? $formAction : \Request::url()  }}" autocomplete="off" role="form" enctype="multipart/form-data">
 
         <!-- box -->
         <div class="box box-default">
             <!-- box-header -->
-            <div class="box-header with-border">
+            @if ((isset($topSubmit) && ($topSubmit=='true')) || (isset($item->id)))
 
-                @if ((isset($topSubmit) && ($topSubmit=='true')) || (isset($item->id)))
-
-                <div class="col-md-12 box-title text-right" style="padding: 0px; margin: 0px;">
+                <div class="box-header with-border">
+                    <div class="col-md-12 box-title text-right" style="padding: 0px; margin: 0px;">
                         <div class="col-md-9 text-left">
                             @if ($item->id)
                                 <h2 class="box-title" style="padding-top: 8px; padding-bottom: 7px;">
@@ -44,14 +43,14 @@
                             </button>
                         </div>
                         @endif
-                </div>
-            </div><!-- /.box-header -->
+                    </div>
+                </div><!-- /.box-header -->
             @endif
 
             <!-- box-body -->
             <div class="box-body">
 
-                <div style="padding-top: 30px;">
+                <div class="workspace-fields">
                     @if ($item->id)
                     {{ method_field('PUT') }}
                     @endif

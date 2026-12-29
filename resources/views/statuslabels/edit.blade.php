@@ -43,7 +43,7 @@
                             name="statuslabel_types"
                             :options="$statuslabel_types"
                             :selected="$item->getStatuslabelType()"
-                            style="width: 100%; min-width:400px"
+                            style="width: 100%"
                             aria-label="statuslabel_types"
                         />
                     </x-slot:input>

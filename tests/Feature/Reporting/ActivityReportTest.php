@@ -71,7 +71,7 @@ class ActivityReportTest extends TestCase
         $superUser = User::factory()->superuser()->create();
 
         $viewingUser = User::factory()
-            ->canViewReports()
+            ->canViewActivity()
             ->forCompany($company)
             ->create();
 
@@ -85,7 +85,7 @@ class ActivityReportTest extends TestCase
             )
             ->assertOk();
 
-        // Non-superuser with activity.view (reports.view) should see the uploaded log
+        // Non-superuser with activity.view should see the uploaded log
         $this->actingAsForApi($viewingUser)
             ->getJson(route('api.activity.index', [
                 'action_type' => 'uploaded',
@@ -109,7 +109,7 @@ class ActivityReportTest extends TestCase
         $assetInCompanyA = Asset::factory()->create(['company_id' => $companyA->id]);
 
         $viewerInCompanyB = User::factory()
-            ->canViewReports()
+            ->canViewActivity()
             ->forCompany($companyB)
             ->create();
 
@@ -145,14 +145,14 @@ class ActivityReportTest extends TestCase
         $userInCompanyA = User::factory()
             ->viewUsers()
             ->viewAssets()
-            ->canViewReports()
+            ->canViewActivity()
             ->forCompany($companyA)
             ->create();
 
         $userInCompanyB = User::factory()
             ->viewUsers()
             ->viewAssets()
-            ->canViewReports()
+            ->canViewActivity()
             ->forCompany($companyB)
             ->create();
 

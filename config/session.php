@@ -37,7 +37,7 @@ return [
     |
     */
 
-    'lifetime' => env('SESSION_LIFETIME', 12000),
+    'lifetime' => env('SESSION_LIFETIME', 120),
 
     'expire_on_close' => env('EXPIRE_ON_CLOSE', false),
 
@@ -157,6 +157,8 @@ return [
     */
 
     'secure' => env('SECURE_COOKIES', false),
+
+    'http_only' => true,
 
     /*
     |--------------------------------------------------------------------------

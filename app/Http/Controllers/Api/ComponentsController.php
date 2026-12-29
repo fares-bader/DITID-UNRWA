@@ -449,7 +449,7 @@ class ComponentsController extends Controller
                     ]);
 
                     $component->logCheckout($request->input('note'), $asset, null, [], $request->get('assigned_qty', 1));
-                });
+                }, 3);
             } catch (MissingLogTarget $e) {
                 // Loggable trait fell through its target check inside the
                 // transaction. DB::transaction rethrew on exception, so the

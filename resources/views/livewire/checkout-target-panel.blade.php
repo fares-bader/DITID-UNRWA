@@ -1,4 +1,4 @@
-<div @if ($targetId === null) style="display: none;" @endif>
+<div class="checkout-target-panel" @if ($targetId === null) hidden @endif>
     <div class="box box-primary">
         <div class="box-header with-border">
             <h2 class="box-title">

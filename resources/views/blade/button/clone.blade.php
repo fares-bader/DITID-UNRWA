@@ -5,12 +5,10 @@
 ])
 
 @can('create', $item)
-    <!-- start clone button component -->
-    <a href="{{ $route }}" class="btn btn-sm btn-info hidden-print{{ $wide == 'true' ? ' btn-block btn-social' : '' }}" data-tooltip="true" data-placement="top" title="{{ trans('general.clone') }}" aria-label="{{ trans('general.clone') }}">
-    <x-icon type="clone" class="fa-fw"  />
+    <x-button.icon icon="clone" :label="trans('general.clone')" :href="$route" data-placement="top"
+        class="btn-sm btn-info{{ $wide == 'true' ? ' btn-block btn-social' : '' }}">
         @if ($wide=='true')
             {{ trans('general.clone') }}
         @endif
-    <!-- end clone button component -->
-</a>
+    </x-button.icon>
 @endcan

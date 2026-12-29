@@ -280,5 +280,8 @@ Route::group(['prefix' => 'document-center', 'middleware' => ['auth', 'can:docum
     Route::get('/', [\App\Http\Controllers\LoadNotesController::class, 'index'])->name('document.center');
     Route::post('load-note/combined', [\App\Http\Controllers\LoadNotesController::class, 'printCombinedLoadNote'])->middleware('can:document_center.print')->name('document.center.load-note.combined');
     Route::post('upload-signed', [\App\Http\Controllers\LoadNotesController::class, 'uploadSignedNote'])->middleware('can:document_center.upload_signed')->name('document.center.upload-signed');
+    Route::post('signed/{id}/archive', [\App\Http\Controllers\LoadNotesController::class, 'retrySignedNoteArchive'])
+        ->middleware(['can:document_center.upload_signed', 'can:document_center.download_signed'])
+        ->whereNumber('id')->name('document.center.archive-signed');
     Route::get('signed/{id}', [\App\Http\Controllers\LoadNotesController::class, 'downloadSignedNote'])->middleware('can:document_center.download_signed')->name('document.center.download-signed');
 });

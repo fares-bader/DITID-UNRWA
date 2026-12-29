@@ -9,6 +9,7 @@ use App\Models\Component;
 use App\Models\LicenseSeat;
 use App\Models\Location;
 use App\Models\User;
+use DOMDocument;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -55,10 +56,12 @@ class CheckoutTargetPanelTest extends TestCase
     {
         $this->actingAs(User::factory()->superuser()->create());
 
-        Livewire::test(CheckoutTargetPanel::class, ['type' => 'assets'])
+        $panel = Livewire::test(CheckoutTargetPanel::class, ['type' => 'assets'])
             ->assertSet('targetType', null)
             ->assertSet('targetId', null)
             ->assertSee(trans('admin/users/message.nothing_currently_assigned'));
+
+        $this->assertTrue($this->panelIsHidden($panel->html()));
     }
 
     public function test_user_target_lists_user_assets(): void
@@ -71,12 +74,14 @@ class CheckoutTargetPanelTest extends TestCase
             'asset_tag' => 'PANEL-TEST-USER-ASSETS',
         ]);
 
-        Livewire::actingAs($admin)
+        $panel = Livewire::actingAs($admin)
             ->test(CheckoutTargetPanel::class, ['type' => 'assets'])
             ->dispatch('checkout-target-selected', targetType: 'user', targetId: (string) $target->id)
             ->assertSet('targetType', 'user')
             ->assertSet('targetId', $target->id)
             ->assertSee($asset->asset_tag);
+
+        $this->assertFalse($this->panelIsHidden($panel->html()));
     }
 
     public function test_asset_target_lists_child_assets(): void
@@ -263,5 +268,16 @@ class CheckoutTargetPanelTest extends TestCase
             'type' => 'components',
             'defaultTargetType' => 'asset',
         ])->set('defaultTargetType', 'user');
+    }
+
+    private function panelIsHidden(string $html): bool
+    {
+        $document = new DOMDocument;
+        $document->loadHTML($html, LIBXML_NOERROR);
+        $panel = $document->getElementsByTagName('div')->item(0);
+        $this->assertNotNull($panel);
+        $this->assertSame('checkout-target-panel', $panel->getAttribute('class'));
+
+        return $panel->hasAttribute('hidden');
     }
 }

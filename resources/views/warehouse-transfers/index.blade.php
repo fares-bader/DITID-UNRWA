@@ -2,9 +2,7 @@
 @section('title'){{ trans('general.warehouse_transfers') }} @parent @stop
 @section('header_right')
     @can('warehouse_transfers.create')
-        <a class="btn btn-primary" href="{{ route('warehouse-transfers.create') }}">
-            <i class="fas fa-plus"></i> {{ trans('general.warehouse_transfer_new') }}
-        </a>
+        <x-button.icon icon="create" :label="trans('general.warehouse_transfer_new')" :href="route('warehouse-transfers.create')" class="btn-primary" />
     @endcan
 @endsection
 @section('content')
@@ -34,18 +32,20 @@
                                 <td>{{ $transfer->approver?->display_name ?: trim(($transfer->approver?->first_name ?? '').' '.($transfer->approver?->last_name ?? '')) ?: trans('general.na') }}</td>
                                 <td>{{ trans('general.warehouse_transfer_'.$transfer->status) }}</td>
                                 <td class="text-nowrap">
-                                    <a class="btn btn-xs btn-default" href="{{ route('warehouse-transfers.show', $transfer) }}">
-                                        <i class="fas fa-eye"></i> {{ trans('general.warehouse_transfer_details') }}
-                                    </a>
+                                    <x-button.icon icon="view" :label="trans('general.warehouse_transfer_details').' #'.$transfer->id" :href="route('warehouse-transfers.show', $transfer)" class="btn-xs btn-default" />
                                     @if($key === 'incoming' && $transfer->status === 'pending')
+                                        @can('warehouse_transfers.approve', $transfer)
                                         <form method="POST" action="{{ route('warehouse-transfers.approve', $transfer) }}" style="display:inline">
                                             @csrf
                                             <button class="btn btn-xs btn-success" type="submit">{{ trans('general.warehouse_transfer_approve') }}</button>
                                         </form>
+                                        @endcan
+                                        @can('warehouse_transfers.reject', $transfer)
                                         <form method="POST" action="{{ route('warehouse-transfers.reject', $transfer) }}" style="display:inline">
                                             @csrf
                                             <button class="btn btn-xs btn-danger" type="submit">{{ trans('general.warehouse_transfer_reject') }}</button>
                                         </form>
+                                        @endcan
                                     @endif
                                 </td>
                             </tr>

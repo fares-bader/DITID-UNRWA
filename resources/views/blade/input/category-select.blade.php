@@ -44,7 +44,9 @@
     @unless($hideNewButton)
         <div class="col-md-1 col-sm-1 text-left">
             @can('create', Category::class)
-                <a href="{{ route('modal.show', ['type' => 'category', 'category_type' => $categoryType]) }}" data-toggle="modal" data-target="#createModal" data-select="{{ $name }}_select" class="btn btn-sm btn-theme">{{ trans('button.new') }}</a>
+                <x-button.icon icon="plus" class="btn-sm btn-theme" :href="route('modal.show', ['type' => 'category', 'category_type' => $categoryType])"
+                    :label="trans('button.var.create', ['item_type' => trans('general.category')])"
+                    data-toggle="modal" data-target="#createModal" data-select="{{ $name }}_select" />
             @endcan
         </div>
     @endunless

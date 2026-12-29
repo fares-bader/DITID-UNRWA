@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\Helper;
+use App\Models\Company;
 use Illuminate\Contracts\View\View;
 
 class ModalController extends Controller
@@ -16,15 +17,14 @@ class ModalController extends Controller
      *
      * @author [Brady Wetherington] [<uberbrady@gmail.com>]
      * @author [A. Gianotto] [<snipe@snipe.net]
-     *
-     * @return View
      */
-    public function show($type, $itemId = null)
+    public function show(string $type, ?string $itemId = null): View
     {
 
         // These values should correspond to a file in resources/views/modals/
         $allowed_types = [
             'category',
+            'company',
             'kit-model',
             'kit-license',
             'kit-consumable',
@@ -41,6 +41,10 @@ class ModalController extends Controller
         ];
 
         if (in_array($type, $allowed_types)) {
+            if ($type === 'company') {
+                $this->authorize('create', Company::class);
+            }
+
             $view = view("modals.{$type}");
 
             if ($type == 'statuslabel') {

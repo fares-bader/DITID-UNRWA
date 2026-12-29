@@ -12,12 +12,13 @@ use App\Http\Requests\UploadFileRequest;
 use App\Http\Traits\CheckInOutTrait;
 use App\Http\Traits\MigratesLegacyAssetLocations;
 use App\Models\Accessory;
-use App\Models\AccessoryCheckout;
 use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\CheckoutAcceptance;
+use App\Models\Company;
 use App\Models\Component;
 use App\Models\Consumable;
+use App\Models\CustomField;
 use App\Models\License;
 use App\Models\LicenseSeat;
 use App\Models\Location;
@@ -719,6 +720,10 @@ class BulkAssetsController extends Controller
 
             $assets = Asset::findMany($asset_ids);
 
+            if ($assets->count() !== count(array_unique($asset_ids))) {
+                return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count($asset_ids)));
+            }
+
             $unrwaRequests = collect();
             $requestAssetMap = [];
             if ($isUnrwaBatch) {
@@ -746,6 +751,7 @@ class BulkAssetsController extends Controller
                     $unrwaRequest = $unrwaRequests->get($requestId);
                     if (! $unrwaRequest || ! is_array($mappedIds)) {
                         $validationErrors['request_assets'][] = 'The selected assets do not match the requests.';
+
                         continue;
                     }
 
@@ -865,6 +871,7 @@ class BulkAssetsController extends Controller
                             'asset_tag' => $asset->asset_tag,
                             'messages' => [$message],
                         ];
+
                         continue;
                     }
 
@@ -887,7 +894,7 @@ class BulkAssetsController extends Controller
                         $asset::withoutEvents(function () use ($asset) {
                             $asset->save();
                         });
-                        
+
                         // Update Actionlog for PDF
                         if (request('checkout_to_type') == 'user' && $request->filled('destination_location')) {
                             \App\Models\Actionlog::where('item_id', $asset->id)
@@ -917,10 +924,12 @@ class BulkAssetsController extends Controller
                     $accessory = Accessory::withCount('checkouts as checkouts_count')->whereKey((int) $accessoryId)->lockForUpdate()->first();
                     if (! $accessory || $quantity < 1 || $accessory->numRemaining() < $quantity) {
                         $errors['mixed_accessories.'.(int) $accessoryId] = ['Not enough accessory quantity remaining.'];
+
                         continue;
                     }
                     if (! $accessory->canCheckoutTo($target)) {
                         $errors['mixed_accessories.'.(int) $accessoryId] = ['Accessory cannot be checked out to this target.'];
+
                         continue;
                     }
                     for ($i = 0; $i < $quantity; $i++) {
@@ -943,10 +952,12 @@ class BulkAssetsController extends Controller
                     $consumable = Consumable::withCount('users as consumables_users_count')->whereKey((int) $consumableId)->lockForUpdate()->first();
                     if (! $consumable || $quantity < 1 || ! ($target instanceof User) || $consumable->numRemaining() < $quantity) {
                         $errors['mixed_consumables.'.(int) $consumableId] = ['Consumables require a user target and enough remaining quantity.'];
+
                         continue;
                     }
                     if (! $consumable->canCheckoutTo($target)) {
                         $errors['mixed_consumables.'.(int) $consumableId] = ['Consumable cannot be checked out to this target.'];
+
                         continue;
                     }
                     for ($i = 0; $i < $quantity; $i++) {
@@ -965,10 +976,12 @@ class BulkAssetsController extends Controller
                     $componentTarget = $target instanceof Asset ? $target : $assets->first();
                     if (! $component || $quantity < 1 || ! $componentTarget || $component->numRemaining() < $quantity) {
                         $errors['mixed_components.'.(int) $componentId] = ['Components require a selected asset and enough remaining quantity.'];
+
                         continue;
                     }
                     if (! $component->canCheckoutTo($componentTarget)) {
                         $errors['mixed_components.'.(int) $componentId] = ['Component cannot be checked out to this asset.'];
+
                         continue;
                     }
                     $component->assets()->attach($componentTarget->id, [
@@ -989,10 +1002,12 @@ class BulkAssetsController extends Controller
                     $license = License::whereKey((int) $licenseId)->lockForUpdate()->first();
                     if (! $license || $quantity < 1 || $license->numRemaining() < $quantity) {
                         $errors['mixed_licenses.'.(int) $licenseId] = ['Not enough license seats remaining.'];
+
                         continue;
                     }
                     if (! ($target instanceof User || $target instanceof Asset)) {
                         $errors['mixed_licenses.'.(int) $licenseId] = ['Licenses can only be checked out to a user or asset.'];
+
                         continue;
                     }
                     for ($i = 0; $i < $quantity; $i++) {
@@ -1129,13 +1144,13 @@ class BulkAssetsController extends Controller
                 }
             }
 
-            if ($request->boolean('send_pdf_email') && !empty($logIdsToPrint)) {
+            if ($request->boolean('send_pdf_email') && ! empty($logIdsToPrint)) {
                 try {
                     $ccEmail = $request->input('cc_email');
                     $targetUser = ($target instanceof User) ? $target : null;
-                    
-                    $toEmail = ($targetUser && !empty($targetUser->email)) ? trim($targetUser->email) : null;
-                    $cleanCcEmail = !empty($ccEmail) ? trim($ccEmail) : null;
+
+                    $toEmail = ($targetUser && ! empty($targetUser->email)) ? trim($targetUser->email) : null;
+                    $cleanCcEmail = ! empty($ccEmail) ? trim($ccEmail) : null;
 
                     if ($toEmail || $cleanCcEmail) {
                         $firstLogId = $logIdsToPrint[0];
@@ -1151,6 +1166,7 @@ class BulkAssetsController extends Controller
                                 if ($singleLog->item_type === \App\Models\Asset::class && $singleLog->item) {
                                     $singleLog->item->load(['model', 'company']);
                                 }
+
                                 return $singleLog;
                             });
 
@@ -1159,68 +1175,68 @@ class BulkAssetsController extends Controller
                             $pdf = app('dompdf.wrapper')->loadView('custom.load-note', [
                                 'log' => $logForPdf,
                                 'allLogs' => $allLogs,
-                                'issuer' => $issuer
+                                'issuer' => $issuer,
                             ]);
 
                             \Illuminate\Support\Facades\Mail::send([], [], function ($message) use ($toEmail, $cleanCcEmail, $pdf, $logForPdf, $allLogs) {
-                                $message->subject('UNRWA Bulk Load Note - ' . ($logForPdf->target->display_name ?? 'Dispatch'));
+                                $message->subject('UNRWA Bulk Load Note - '.($logForPdf->target->display_name ?? 'Dispatch'));
 
-                                if (!empty($toEmail)) {
+                                if (! empty($toEmail)) {
                                     $message->to($toEmail);
-                                    if (!empty($cleanCcEmail) && strtolower($toEmail) !== strtolower($cleanCcEmail)) {
+                                    if (! empty($cleanCcEmail) && strtolower($toEmail) !== strtolower($cleanCcEmail)) {
                                         $message->cc($cleanCcEmail);
                                     }
-                                } elseif (!empty($cleanCcEmail)) {
+                                } elseif (! empty($cleanCcEmail)) {
                                     $message->to($cleanCcEmail);
                                 }
 
                                 $message->html('
                                     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
                                         <h3 style="color: #0055A4;">UNRWA IT Asset Management</h3>
-                                        <p>Dear ' . ($logForPdf->target->display_name ?? 'Colleague') . ',</p>
+                                        <p>Dear '.($logForPdf->target->display_name ?? 'Colleague').',</p>
                                         <p>Please find attached the official <strong>Bulk Load Note</strong> for the recent hardware dispatch.</p>
-                                        <p>Total Items Checked Out: <strong style="color:#d9534f;">' . $allLogs->count() . '</strong></p>
+                                        <p>Total Items Checked Out: <strong style="color:#d9534f;">'.$allLogs->count().'</strong></p>
                                         <p dir="rtl" style="text-align: right;">Please find the attached Bulk Load Note for the recent hardware dispatch.</p>
                                         <hr style="border: 1px solid #eee;">
                                         <p style="font-size: 11px; color: #777;">This is an automated message generated by the IT Inventory System. Please do not reply.</p>
                                     </div>
                                 ');
 
-                                $message->attachData($pdf->output(), 'UNRWA_Bulk_Load_Note_' . date('Y_m_d') . '.pdf', [
+                                $message->attachData($pdf->output(), 'UNRWA_Bulk_Load_Note_'.date('Y_m_d').'.pdf', [
                                     'mime' => 'application/pdf',
                                 ]);
                             });
                         }
                     }
                 } catch (\Exception $e) {
-                    \Illuminate\Support\Facades\Log::error('UNRWA Bulk Email Error: ' . $e->getMessage());
+                    \Illuminate\Support\Facades\Log::error('UNRWA Bulk Email Error: '.$e->getMessage());
                 }
             }
             // ========================================================
 
-        if ($isUnrwaBatch) {
-            return redirect($returnRoute)
-                ->with('unrwa_fulfillment_results', [
-                    'successes' => $assetsToFinalize->pluck('asset_tag')->values()->all(),
-                    'failures' => array_values($failedAssets),
-                    'remainders' => $remainderOutcomes,
-                ])
-                ->with('unrwa_load_note_url', isset($logIdsToPrint[0]) ? route('hardware.loadnote', $logIdsToPrint[0]) : null);
-        }
+            if ($isUnrwaBatch) {
+                return redirect($returnRoute)
+                    ->with('unrwa_fulfillment_results', [
+                        'successes' => $assetsToFinalize->pluck('asset_tag')->values()->all(),
+                        'failures' => array_values($failedAssets),
+                        'remainders' => $remainderOutcomes,
+                    ])
+                    ->with('unrwa_load_note_url', isset($logIdsToPrint[0]) ? route('hardware.loadnote', $logIdsToPrint[0]) : null);
+            }
 
-        if (! $errors) {
-            return redirect($request->input('redirect_option') === 'bulk_checkout' ? route('hardware.bulkcheckout.show') : route('hardware.index'))
-                ->with('success', trans('admin/hardware/message.checkout.success'));
-        }
+            if (! $errors) {
+                return redirect($request->input('redirect_option') === 'bulk_checkout' ? route('hardware.bulkcheckout.show') : route('hardware.index'))
+                    ->with('success', trans('admin/hardware/message.checkout.success'));
+            }
 
-        // Redirect to the asset management page with error
-        return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count($asset_ids)))->withErrors($errors);
-    } catch (ModelNotFoundException $e) {
-        return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count((array) $request->input('selected_assets'))));
+            // Redirect to the asset management page with error
+            return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count($asset_ids)))->withErrors($errors);
+        } catch (ModelNotFoundException $e) {
+            return redirect($returnRoute)->withInput()->with('error', trans_choice('admin/hardware/message.multi-checkout.error', count((array) $request->input('selected_assets'))));
+        }
     }
-}
 
-/**
+    /**
      * Show Bulk Checkin Page
      */
     public function showCheckin(): View

@@ -22,6 +22,7 @@ class AssetCheckoutAgencyRepresentativeTest extends TestCase
                 'destination_location' => Location::factory()->create()->id,
                 'agency_representative_user_id' => $representative->id,
                 'agency_representative_name' => '',
+                'redirect_option' => 'index',
             ])
             ->assertSessionMissing('error');
 
@@ -40,6 +41,7 @@ class AssetCheckoutAgencyRepresentativeTest extends TestCase
                 'assigned_user' => User::factory()->create()->id,
                 'destination_location' => Location::factory()->create()->id,
                 'agency_representative_name' => 'Manual Dispatch Officer',
+                'redirect_option' => 'index',
             ])
             ->assertSessionMissing('error');
 

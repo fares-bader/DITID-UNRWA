@@ -1,6 +1,35 @@
 <?php
 
 return [
+    'cmdb-global-access' => ['name' => 'كل مواقع CMDB بما فيها العناصر غير المرتبطة بموقع'],
+    'warehouse-stocktakes' => ['name' => 'جرد المستودعات'],
+    'warehouse-stocktakesreconcile' => ['name' => 'تنفيذ المطابقة الجردية', 'note' => 'تسوية الأرصدة بعد اعتماد الجرد ضمن المستودعات التي يديرها المستخدم أو الممنوحة له فردياً.'],
+    'warehouse-stocktakesview' => ['name' => 'عرض جرد المستودعات', 'note' => 'عرض تقارير المستودعات الممنوحة فردياً فقط. يحتفظ مدير المستودع بالوصول لمستودعاته.'],
+    'warehouse-stocktakescreate' => ['name' => 'إنشاء جرد مستودع', 'note' => 'إنشاء جلسات جرد للمستودعات الممنوحة فردياً.'],
+    'warehouse-stocktakescount' => ['name' => 'عد مخزون المستودع', 'note' => 'تسجيل الأعداد وإرسال الجرد للاعتماد للمستودعات الممنوحة فردياً.'],
+    'warehouse-stocktakesapprove' => ['name' => 'اعتماد تقارير الجرد', 'note' => 'اعتماد التقرير وإعادة فتح الجرد للمستودعات الممنوحة فردياً. الاعتماد لا يعدل المخزون.'],
+
+    'warehouse-transfersview' => [
+        'name' => 'عرض مناقلات المستودعات',
+        'note' => 'تسمح للمستخدم بعرض المناقلات المرتبطة بمستودعاته.',
+    ],
+    'warehouse-transfersview-all' => [
+        'name' => 'عرض جميع مناقلات المستودعات',
+        'note' => 'تسمح للمستخدم بعرض مناقلات جميع المستودعات.',
+    ],
+    'warehouse-transferscreate' => [
+        'name' => 'إنشاء مناقلات المستودعات',
+    ],
+    'warehouse-transfersapprove' => [
+        'name' => 'الموافقة على مناقلات المستودعات',
+    ],
+    'warehouse-transfersreject' => [
+        'name' => 'رفض مناقلات المستودعات',
+        'note' => 'تسمح برفض المناقلات الواردة للمستودعات الممنوحة للمستخدم. يحتفظ المدير بصلاحية مراجعة مستودعاته.',
+    ],
+    'warehouse-transfers' => [
+        'name' => 'مناقلات المستودعات',
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -579,4 +608,21 @@ return [
     'inherit' => 'Inherit Permission for :area from permission groups',
     'use_groups' => 'We strongly suggest using Permission Groups instead of assigning individual permissions for easier management.',
 
+    'cmdb-configurations' => ['name' => 'إدارة التهيئة والبنية التحتية', 'note' => 'تتطلب الصلاحيات مشاهدة التهيئة ونطاق مواقع. تشمل المواقع المحددة فروعها.'],
+    'cmdbview' => ['name' => 'مشاهدة التهيئة'],
+    'cmdbcreate' => ['name' => 'إنشاء عناصر التهيئة'],
+    'cmdbedit' => ['name' => 'تعديل عناصر التهيئة'],
+    'cmdbdelete' => ['name' => 'أرشفة العناصر واستعادتها وحذف المرفقات'],
+    'cmdbmapview' => ['name' => 'عرض خريطة البنية التحتية'],
+    'cmdbracksmanage' => ['name' => 'إدارة غرف السيرفرات والخزائن وتركيب الأجهزة'],
+    'cmdbmapmanage' => ['name' => 'ترتيب الخريطة وحفظها'],
+    'cmdbrelationships' => ['name' => 'إدارة روابط العناصر والأصول'],
+    'cmdbtypes' => ['name' => 'إدارة أنواع عناصر التهيئة'],
+    'cmdbservices' => ['name' => 'إدارة عناصر الخدمات'],
+    'cmdbincidents' => ['name' => 'إدارة الأعطال وتغيير الحالة تلقائياً عند التوقف'],
+    'cmdbversionsrestore' => ['name' => 'استعادة إصدار سابق من إعدادات العنصر'],
+    'cmdbstatus' => ['name' => 'تحديث الحالة التشغيلية'],
+    'cmdbreports' => ['name' => 'عرض تقارير التهيئة'],
+    'cmdbexport' => ['name' => 'تصدير تقارير التهيئة'],
+    'cmdblocationsall' => ['name' => 'كل المواقع بما فيها العناصر بلا موقع'],
 ];

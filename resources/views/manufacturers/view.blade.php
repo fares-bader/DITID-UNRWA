@@ -13,12 +13,26 @@
 @endsection
 
 @section('content')
+    @php($summaryAssetCount = $manufacturer->assets()->AssetsForShow()->count())
+    @php($summaryLicenseCount = $manufacturer->licenses->count())
+    <x-record-summary :title="$manufacturer->name" icon="manufacturer">
+        <x-slot:subtitle>
+            {{ trans('general.manufacturers') }}
+        </x-slot:subtitle>
+        @can('view', \App\Models\Asset::class)
+            <div><small>{{ trans('general.assets') }}</small><strong>{{ number_format($summaryAssetCount) }}</strong></div>
+        @endcan
+        @can('view', \App\Models\License::class)
+            <div><small>{{ trans('general.licenses') }}</small><strong>{{ number_format($summaryLicenseCount) }}</strong></div>
+        @endcan
+    </x-record-summary>
+
     <x-container columns="2">
         <x-page-column class="col-md-9 main-panel">
             <x-tabs>
                 <x-slot:tabnav>
-                    <x-tabs.asset-tab count="{{ $manufacturer->assets()->AssetsForShow()->count() }}" />
-                    <x-tabs.license-tab count="{{ $manufacturer->licenses->count() }}" />
+                    <x-tabs.asset-tab count="{{ $summaryAssetCount }}" />
+                    <x-tabs.license-tab count="{{ $summaryLicenseCount }}" />
                     <x-tabs.accessory-tab count="{{ $manufacturer->accessories->count() }}" />
                     <x-tabs.consumable-tab count="{{ $manufacturer->consumables->count() }}" />
                     <x-tabs.component-tab count="{{ $manufacturer->components->count() }}" />

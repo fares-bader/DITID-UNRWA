@@ -453,7 +453,7 @@ class ConsumablesController extends Controller
                 [],
                 $consumable->checkout_qty,
             ));
-        });
+        }, 3);
 
         if ($errorResponse) {
             return $errorResponse;

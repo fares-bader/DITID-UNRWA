@@ -197,117 +197,86 @@ class CheckoutAcceptance extends Model
         return $query->whereNotNull('signature_filename')->orWhereNotNull('stored_eula_file');
     }
 
-    public function generateAcceptancePdf($data, $pdf_filename)
+    /** @return array{int, int}|null */
+    private static function pdfImageSize(?string $image, int $maxWidth, int $maxHeight): ?array
     {
+        if (! $image || ! ($size = @getimagesizefromstring(base64_decode($image))) || ! $size[0] || ! $size[1]) {
+            return null;
+        }
 
-        // set some language dependent data:
-        $lg = [];
-        $lg['a_meta_charset'] = 'UTF-8';
-        $lg['w_page'] = 'page';
+        $scale = min($maxWidth / $size[0], $maxHeight / $size[1]);
 
+        return [max(1, (int) round($size[0] * $scale)), max(1, (int) round($size[1] * $scale))];
+    }
+
+    public function generateAcceptancePdf(array $data, string $pdf_filename): string
+    {
+        $title = filled($data['eula']) ? trans('portal.agreement') : trans('general.accept_eula');
+        $rtl = Helper::hasRtl(trans('general.date'));
+        $font = Helper::isCjk(trans('general.date')) ? 'cid0cs' : 'dejavusans';
         $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
-        $pdf->setRTL(false);
-        $pdf->setLanguageArray($lg);
-        $pdf->SetFontSubsetting(true);
         $pdf->SetCreator('Snipe-IT Asset Management System');
         $pdf->SetAuthor($data['assigned_to']);
-        $pdf->SetTitle('Asset Acceptance: '.$data['item_tag']);
-        $pdf->SetSubject('Asset Acceptance: '.$data['item_tag']);
-        $pdf->SetKeywords('Snipe-IT, assets, acceptance, eula, tos');
-        $pdf->SetFont('dejavusans', '', 8, '', true);
+        $pdf->SetTitle($title.' #'.$this->id);
+        $pdf->SetSubject($data['item_tag'] ?: $data['item_name']);
+        $pdf->SetMargins(14, 12, 14);
+        $pdf->SetAutoPageBreak(true, 17);
         $pdf->SetPrintHeader(false);
-        $pdf->SetPrintFooter(false);
-
+        $pdf->SetFooterMargin(12);
+        $pdf->setFooterFont(['dejavusans', '', 8]);
+        $pdf->setFooterData([72, 92, 105], [174, 187, 197]);
+        $pdf->setRTL($rtl);
+        $pdf->SetFont($font, '', 10);
+        $pdf->SetTextColor(24, 40, 54);
         $pdf->AddPage();
-        if ($data['logo'] != null) {
-            $pdf->writeHTML('<img src="@'.$data['logo'].'">', true, 0, true, 0, '');
-        } else {
-            $pdf->writeHTML('<h3>'.e($data['site_name']).'</h3><br /><br />', true, 0, true, 0, 'C');
-        }
 
-        $pdf->Ln();
-
-        // Check for CJK in the translation string for date. (This is a good proxy for the rest of the document)
-        Helper::hasRtl(trans('general.date')) ? $pdf->setRTL(true) : $pdf->setRTL(false);
-        Helper::isCjk(trans('general.date')) ? $pdf->SetFont('cid0cs', '', 9) : $pdf->SetFont('dejavusans', '', 8, '', true);
-
-        $pdf->writeHTML(trans('general.date').': '.Helper::getFormattedDateObject(now(), 'datetime', false), true, 0, true, 0, '');
-
-        if ($data['company_name'] != null) {
-            $pdf->writeHTML(trans('general.company').': '.e($data['company_name']), true, 0, true, 0, '');
-        }
-        if ($data['item_tag'] != null) {
-            $pdf->writeHTML(trans('general.asset_tag').': '.e($data['item_tag']), true, 0, true, 0, '');
-        }
-        if ($data['item_name'] != null) {
-            $pdf->writeHTML(trans('general.name').': '.e($data['item_name']), true, 0, true, 0, '');
-        }
-        if ($data['item_model'] != null) {
-            $pdf->writeHTML(trans('general.asset_model').': '.e($data['item_model']), true, 0, true, 0, '');
-        }
-        if ($data['item_serial'] != null) {
-            $pdf->writeHTML(trans('admin/hardware/form.serial').': '.e($data['item_serial']), true, 0, true, 0, '');
-        }
-        if (! empty($data['custom_fields']) && is_iterable($data['custom_fields'])) {
-            foreach ($data['custom_fields'] as $customField) {
-                $label = $customField['label'] ?? null;
-                $value = $customField['value'] ?? null;
-
-                if (($label !== null) && ($value !== null) && ($value !== '')) {
-                    $pdf->writeHTML(e((string) $label).': '.e((string) $value), true, 0, true, 0, '');
-                }
+        $employee = [
+            [trans('portal.employee'), $data['assigned_to']],
+            [trans('admin/users/table.employee_num'), $data['employee_num']],
+            [trans('general.email'), $data['email']],
+            [trans('general.company'), $data['company_name']],
+        ];
+        $fields = [
+            [trans('general.item'), $data['item_name']],
+            [trans('general.asset_tag'), $data['item_tag']],
+            [trans('general.asset_model'), $data['item_model']],
+            [trans('general.serial'), $data['item_serial']],
+            [trans('general.qty'), $data['qty']],
+        ];
+        foreach ($data['custom_fields'] ?? [] as $field) {
+            if (isset($field['label'], $field['value'])) {
+                $fields[] = [$field['label'], $field['value']];
             }
         }
+        $pdf->writeHTML(view('account.accept.pdf', [
+            'logoSize' => self::pdfImageSize($data['logo'], 104, 64),
+            'reference' => $this->id, 'data' => $data, 'title' => $title,
+            'sections' => [trans('portal.employee_info') => $employee, trans('portal.item_info') => $fields],
+        ])->render());
 
-        if (($data['qty'] != null) && ($data['qty'] > 1)) {
-            $pdf->writeHTML(trans('general.qty').': '.e($data['qty']), true, 0, true, 0, '');
-        }
-        $pdf->Ln();
-        $pdf->writeHTML('<hr>', true, 0, true, 0, '');
-        $pdf->writeHTML(trans('general.assignee').': '.e($data['assigned_to']).($data['employee_num'] ? ' ('.e($data['employee_num']).')' : ''), true, 0, true, 0, '');
-        if ($data['email'] != null) {
-            $pdf->writeHTML(trans('general.email').': '.e($data['email']), true, 0, true, 0, '');
-        }
-
-        $pdf->Ln();
-        $pdf->writeHTML('<hr>', true, 0, true, 0, '');
-
-        // Break the EULA into markdown blocks separated by blank lines (rather than splitting on every
-        // newline), and check each block for RTL or CJK characters. Splitting on blank lines keeps
-        // multi-line markdown constructs - e.g. nested lists - together in a single block, so Parsedown
-        // can render them correctly. Blank lines are Parsedown's own block boundaries, so rendering
-        // block-by-block matches the whole-document rendering used for the acceptance email; splitting
-        // on every newline previously flattened nested lists into a single flat list (#18176).
-        $eula_blocks = preg_split('/\R(?:[ \t]*\R)+/', $data['eula']);
-
-        foreach ($eula_blocks as $eula_block) {
-            Helper::hasRtl($eula_block) ? $pdf->setRTL(true) : $pdf->setRTL(false);
-            Helper::isCjk($eula_block) ? $pdf->SetFont('cid0cs', '', 9) : $pdf->SetFont('dejavusans', '', 8, '', true);
-            $pdf->writeHTML(Helper::parseEscapedMarkedown($eula_block), true, 0, true, 0, '');
-        }
-        $pdf->Ln();
-        $pdf->Ln();
-        $pdf->setRTL(false);
-        $pdf->Ln();
-
-        if ($data['signature'] != null) {
-            $pdf->writeHTML('<img src="@'.$data['signature'].'">', true, 0, true, 0, '');
-            $pdf->writeHTML('<hr>', true, 0, true, 0, '');
-            $pdf->writeHTML(e($data['assigned_to']), true, 0, true, 0, 'C');
-            $pdf->Ln();
+        // Split only at blank lines to preserve nested Markdown lists within each language block.
+        foreach (preg_split('/\R(?:[ \t]*\R)+/', (string) $data['eula'], -1, PREG_SPLIT_NO_EMPTY) as $block) {
+            $pdf->setRTL(Helper::hasRtl($block));
+            $pdf->SetFont(Helper::isCjk($block) ? 'cid0cs' : 'dejavusans', '', 10);
+            $pdf->writeHTML(Helper::parseEscapedMarkedown($block) ?? '');
         }
 
-        Helper::hasRtl(trans('general.notes')) ? $pdf->setRTL(true) : $pdf->setRTL(false);
-        Helper::isCjk(trans('general.notes')) ? $pdf->SetFont('cid0cs', '', 9) : $pdf->SetFont('dejavusans', '', 8, '', true);
-
-        if ($data['note'] != null) {
-            Helper::isCjk(trans('general.notes')) ? $pdf->SetFont('cid0cs', '', 9) : $pdf->SetFont('dejavusans', '', 8, '', true);
-            $pdf->writeHTML(trans('general.notes').': '.e($data['note']), true, 0, true, 0, '');
-            $pdf->Ln();
+        $pdf->setRTL($rtl);
+        $pdf->SetFont($font, '', 9);
+        if (filled($data['note'])) {
+            $pdf->Ln(3);
+            $pdf->writeHTML('<strong>'.trans('general.notes').'</strong><br>'.nl2br(e($data['note'])));
         }
-
-        $pdf->writeHTML(trans('general.assigned_date').': '.e($data['check_out_date']), true, 0, true, 0, '');
-        $pdf->writeHTML(trans('general.accepted_date').': '.e($data['accepted_date']), true, 0, true, 0, '');
+        if ($data['signature']) {
+            if ($pdf->GetY() + 32 > $pdf->getPageHeight() - $pdf->getBreakMargin()) {
+                $pdf->AddPage();
+            }
+            $pdf->Ln(4);
+            $pdf->writeHTML('<hr><strong>'.trans('general.signature').'</strong>', true, false, true, false, 'C');
+            [$width, $height] = self::pdfImageSize($data['signature'], 130, 48) ?? [130, 48];
+            $pdf->writeHTML('<img src="@'.e($data['signature']).'" width="'.$width.'" height="'.$height.'">', true, false, true, false, 'C');
+            $pdf->writeHTML(e($data['assigned_to']), true, false, true, false, 'C');
+        }
 
         return $pdf->Output($pdf_filename, 'S');
     }

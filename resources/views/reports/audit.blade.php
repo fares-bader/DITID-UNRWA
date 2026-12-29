@@ -9,6 +9,7 @@
 {{-- Page content --}}
 @section('content')
 
+    @can('activity.view')
     <div class="row">
         <div class="col-md-12">
             <div class="box box-default">
@@ -20,6 +21,7 @@
                             data-side-pagination="server"
                             data-sort-order="asc"
                             id="auditReport"
+                            data-show-export="{{ auth()->user()->can('reports.export') ? 'true' : 'false' }}"
                             data-url="{{ route('api.activity.index', ['action_type' => 'audit']) }}"
                             class="table table-striped snipe-table snipe-table--sticky-right-1"
                             data-advanced-search="false"
@@ -45,6 +47,9 @@
             </div>
         </div>
     </div>
+    @else
+        <x-alert type="warning" icon="warning">{{ trans('general.insufficient_permissions') }}</x-alert>
+    @endcan
 @stop
 
 

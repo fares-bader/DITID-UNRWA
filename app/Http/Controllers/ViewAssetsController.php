@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Account\GetEmployeeInventoryAction;
 use App\Actions\CheckoutRequests\CancelCheckoutRequestAction;
 use App\Actions\CheckoutRequests\CreateCheckoutRequestAction;
 use App\Enums\ActionType;
@@ -115,28 +116,22 @@ class ViewAssetsController extends Controller
         }
 
         // Load the data for the user to be viewed (either auth user or selected subordinate)
-        $userToView = User::with([
-            'assets',
-            'assets.model',
-            'assets.model.fieldset.fields',
-            'consumables',
-            'accessories',
-            'licenses',
-            'companies',
-        ])->find($selectedUserId);
+        $userToView = User::with('companies')->find($selectedUserId);
 
         // If the user to view couldn't be found (shouldn't happen with proper logic), redirect with error
         if (! $userToView) {
             return redirect()->route('view-assets')->with('error', trans('admin/users/message.user_not_found'));
         }
 
-        // Process custom fields for the user being viewed
+        $rows = GetEmployeeInventoryAction::run($userToView, $authUser);
+        $userToView->assets->loadMissing(['model.fieldset.fields', 'model.manufacturer', 'status', 'defaultLoc', 'location']);
         $fieldArray = $this->extractCustomFields($userToView);
 
         // Pass the necessary data to the view
         return view('account/view-assets', [
             'user' => $userToView, // Use 'user' for compatibility with the existing view
             'field_array' => $fieldArray,
+            'rows' => $rows,
             'settings' => $settings,
             'subordinates' => $subordinates,
             'selectedUserId' => $selectedUserId,

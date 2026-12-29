@@ -22,7 +22,10 @@ class ShowAssetTest extends TestCase
 
         $this->actingAs(User::factory()->viewAssets()->create())
             ->get(route('hardware.show', $asset))
-            ->assertSeeText($asset->asset_tag)
+            ->assertSeeTextInOrder([$asset->asset_tag, $asset->serial, $asset->status->name, trans('general.next_audit_date')])
+            ->assertDontSee('aria-label="'.e(trans('general.cmdb_nav')).'"', false)
+            ->assertDontSeeText(trans('general.cmdb_nav'))
+            ->assertDontSee('class="smart-views hidden-print"', false)
             ->assertOk();
     }
 

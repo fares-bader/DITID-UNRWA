@@ -31,6 +31,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', Asset::factory()->create()), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertForbidden();
     }
@@ -41,6 +42,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', 1000), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
                 'name' => 'Changed Name',
             ])
             ->assertSessionHas('error')
@@ -57,6 +59,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $assetAlreadyCheckedOut), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertSessionHas('error')
             ->assertRedirect(route('hardware.index'));
@@ -113,6 +116,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $user->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertRedirect(route('hardware.checkout.store', $asset));
 
@@ -137,6 +141,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $user->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertRedirect();
 
@@ -271,6 +276,7 @@ class AssetCheckoutTest extends TestCase
         $admin = User::factory()->checkoutAssets()->create();
 
         $defaultFieldsAlwaysIncludedInUIFormSubmission = [
+            'destination_location' => $expectedLocation->id,
             'assigned_user' => null,
             'assigned_asset' => null,
             'assigned_location' => null,
@@ -320,6 +326,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $user->id,
+                'destination_location' => Location::factory()->create()->id,
             ]);
 
         $this->assertTrue($user->fresh()->licenses->contains($seat->license));
@@ -336,6 +343,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $targetUser->id,
+                'destination_location' => Location::factory()->create()->id,
                 // Unchecked checkbox on the form → key absent → boolean()
                 // returns false → asset flipped to not-requestable.
             ]);
@@ -366,6 +374,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
             ]);
 
         $asset->refresh();
@@ -396,6 +405,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
                 'redirect_option' => 'index',
             ])
             ->assertStatus(302)
@@ -411,6 +421,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
                 'redirect_option' => 'item',
             ])
             ->assertStatus(302)
@@ -428,6 +439,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $user->id,
+                'destination_location' => Location::factory()->create()->id,
                 'redirect_option' => 'target',
                 'assigned_qty' => 1,
             ])
@@ -479,6 +491,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $targetUser->id,
+                'destination_location' => Location::factory()->create()->id,
                 'redirect_option' => 'index',
                 'sign_in_place' => 1,
             ]);
@@ -508,6 +521,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $targetUser->id,
+                'destination_location' => Location::factory()->create()->id,
                 'redirect_option' => 'index',
                 'sign_in_place' => 1,
             ]);
@@ -541,6 +555,7 @@ class AssetCheckoutTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => $type,
                 $field => $target,
+                'destination_location' => $type === 'user' ? Location::factory()->create()->id : null,
             ])
             ->assertSessionHasNoErrors();
 

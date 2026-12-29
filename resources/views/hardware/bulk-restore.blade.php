@@ -7,8 +7,7 @@
 @stop
 
 @section('header_right')
-    <a href="{{ URL::previous() }}" class="btn btn-primary pull-right">
-        {{ trans('general.back') }}</a>
+    <x-button.icon icon="back" :label="trans('general.back')" :href="URL::previous()" class="btn-default" />
 @stop
 
 {{-- Page content --}}

@@ -52,6 +52,7 @@
                     </x-form.row>
                 @endif
 
+                <h3 class="workspace-section-title"><i class="fas fa-clipboard-check" aria-hidden="true"></i>{{ trans('general.audit') }}</h3>
                 <x-input.location-select
                     :label="trans('general.location')"
                     name="location_id"

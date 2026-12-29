@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Importer\ImportTypePermissions;
 use App\Models\Accessory;
 use App\Models\Asset;
 use App\Models\AssetModel;
@@ -17,7 +18,6 @@ use App\Models\License;
 use App\Models\Location;
 use App\Models\Maintenance;
 use App\Models\MaintenanceType;
-use App\Importer\ImportTypePermissions;
 use App\Models\Manufacturer;
 use App\Models\PredefinedKit;
 use App\Models\Statuslabel;
@@ -27,6 +27,7 @@ use App\Policies\AccessoryPolicy;
 use App\Policies\AssetModelPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\CmdbPolicy;
 use App\Policies\CompanyPolicy;
 use App\Policies\ComponentPolicy;
 use App\Policies\ConsumablePolicy;
@@ -44,6 +45,8 @@ use App\Policies\PredefinedKitPolicy;
 use App\Policies\StatuslabelPolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\UserPolicy;
+use App\Policies\WarehouseStocktakePolicy;
+use App\Policies\WarehouseTransferPolicy;
 use Carbon\CarbonInterval;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
@@ -185,19 +188,14 @@ class AuthServiceProvider extends ServiceProvider
                 return $user->hasAccess('import') || $user->hasAccess($permission) || $user->hasAccess('admin');
             });
         }
-// ====== UNRWA Custom Gates ======
-        Gate::define('cmdb.view', function ($user) {
-            return $user->hasAccess('cmdb.view') || $user->hasAccess('admin');
-        });
-        Gate::define('cmdb.create', function ($user) {
-            return $user->hasAccess('cmdb.create') || $user->hasAccess('admin');
-        });
-        Gate::define('cmdb.edit', function ($user) {
-            return $user->hasAccess('cmdb.edit') || $user->hasAccess('admin');
-        });
-        Gate::define('cmdb.delete', function ($user) {
-            return $user->hasAccess('cmdb.delete') || $user->hasAccess('admin');
-        });
+        // ====== UNRWA Custom Gates ======
+        foreach (array_merge(config('permissions.CMDB (Configurations)'), config('permissions.CMDB Global Access')) as $entry) {
+            $permission = $entry['permission'];
+            Gate::define($permission, static fn (User $user): bool => app(CmdbPolicy::class)->allows($user, substr($permission, 5)));
+        }
+        Gate::define('cmdb.manage_locations', [CmdbPolicy::class, 'manageLocations']);
+        Gate::define('cmdb.manage_service', [CmdbPolicy::class, 'manageService']);
+        Gate::define('cmdb.use_asset', [CmdbPolicy::class, 'useAsset']);
         Gate::define('unrwa_requests.view', function ($user) {
             return $user->hasAccess('unrwa_requests.view') || $user->hasAccess('unrwa_requests.manage') || $user->hasAccess('admin');
         });
@@ -236,25 +234,18 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('load_notes.print', function ($user) {
             return $user->hasAccess('load_notes.print') || $user->hasAccess('admin');
         });
-        Gate::define('warehouse_transfers.view', function ($user, $transfer = null) {
-            if ($user->hasAccess('warehouse_transfers.view') || $user->hasAccess('admin')) {
-                return true;
-            }
-
-            if ($transfer) {
-                return (int) $transfer->requested_by === (int) $user->id
-                    || (int) $transfer->sourceLocation?->manager_id === (int) $user->id
-                    || (int) $transfer->destinationLocation?->manager_id === (int) $user->id;
-            }
-
-            return $user->managedLocations()->where('is_warehouse', true)->exists();
-        });
-        Gate::define('warehouse_transfers.create', function ($user) {
-            return $user->hasAccess('warehouse_transfers.create') || $user->hasAccess('admin') || $user->managedLocations()->where('is_warehouse', true)->exists();
-        });
-        Gate::define('warehouse_transfers.approve', function ($user, $transfer = null) {
-            return $user->hasAccess('admin') || ($transfer && (int) $transfer->destinationLocation?->manager_id === (int) $user->id);
-        });
+        Gate::define('warehouse_transfers.view', [WarehouseTransferPolicy::class, 'view']);
+        Gate::define('warehouse_transfers.view_all', [WarehouseTransferPolicy::class, 'viewAll']);
+        Gate::define('warehouse_transfers.create', [WarehouseTransferPolicy::class, 'create']);
+        Gate::define('warehouse_transfers.approve', [WarehouseTransferPolicy::class, 'approve']);
+        Gate::define('warehouse_transfers.reject', [WarehouseTransferPolicy::class, 'reject']);
+        Gate::define('warehouse_transfers.cancel', [WarehouseTransferPolicy::class, 'cancel']);
+        Gate::define('warehouse_stocktakes.view', [WarehouseStocktakePolicy::class, 'view']);
+        Gate::define('warehouse_stocktakes.create', [WarehouseStocktakePolicy::class, 'create']);
+        Gate::define('warehouse_stocktakes.count', [WarehouseStocktakePolicy::class, 'count']);
+        Gate::define('warehouse_stocktakes.approve', [WarehouseStocktakePolicy::class, 'approve']);
+        Gate::define('warehouse_stocktakes.reconcile', [WarehouseStocktakePolicy::class, 'reconcile']);
+        Gate::define('warehouse_stocktakes.cancel', [WarehouseStocktakePolicy::class, 'cancel']);
         Gate::define('checkin_receipts.print', function ($user) {
             return $user->hasAccess('checkin_receipts.print') || $user->hasAccess('admin');
         });

@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'warehouse-stocktakes' => ['name' => 'Warehouse stocktakes'],
+    'warehouse-stocktakesreconcile' => ['name' => 'Reconcile approved stocktakes', 'note' => 'Adjust stock in managed or individually granted warehouses after approval.'],
+    'warehouse-stocktakesview' => ['name' => 'View warehouse stocktakes', 'note' => 'Access reports only for individually granted warehouses. Warehouse managers retain access to their own warehouses.'],
+    'warehouse-stocktakescreate' => ['name' => 'Create warehouse stocktakes', 'note' => 'Create stocktakes for individually granted warehouses.'],
+    'warehouse-stocktakescount' => ['name' => 'Count warehouse stock', 'note' => 'Record counts and submit stocktakes for individually granted warehouses.'],
+    'warehouse-stocktakesapprove' => ['name' => 'Approve warehouse stocktake reports', 'note' => 'Approve reports and reopen submitted stocktakes for individually granted warehouses. Approval does not adjust inventory.'],
 
     /*
     |--------------------------------------------------------------------------
@@ -49,7 +55,11 @@ return [
     'importsfieldsets' => ['name' => 'Import Fieldsets'],
     'warehouse-transfersview' => [
         'name' => 'View Warehouse Transfers',
-        'note' => 'Allows the user to view warehouse transfer records.',
+        'note' => 'Shows transfers for managed warehouses or individually assigned warehouses. Does not grant access to every warehouse.',
+    ],
+    'warehouse-transfersview-all' => [
+        'name' => 'View All Warehouse Transfers',
+        'note' => 'Allows the user to view transfers for every warehouse. Use this only for designated inventory supervisors.',
     ],
     'warehouse-transferscreate' => [
         'name' => 'Create Warehouse Transfers',
@@ -58,6 +68,10 @@ return [
     'warehouse-transfersapprove' => [
         'name' => 'Approve Warehouse Transfers',
         'note' => 'Allows the user to approve warehouse transfer requests.',
+    ],
+    'warehouse-transfersreject' => [
+        'name' => 'Reject Warehouse Transfers',
+        'note' => 'Allows rejection of incoming transfers for individually assigned warehouses. Warehouse managers retain access to their own warehouses.',
     ],
     'warehouse-transfers' => [
         'name' => 'Warehouse Transfers',
@@ -512,7 +526,7 @@ return [
     'deny' => 'Deny Permission for :area',
     'inherit' => 'Inherit Permission for :area from permission groups',
     'use_groups' => 'We strongly suggest using Permission Groups instead of assigning individual permissions for easier management.',
-'cmdb-configurations' => [
+    'cmdb-configurations' => [
         'name' => 'CMDB (Configurations)',
         'note' => 'Grants access to the CMDB (Configuration Management Database) section.',
     ],
@@ -618,4 +632,17 @@ return [
     'check-in-receiptsprint' => [
         'name' => 'Print Check-in Receipts',
     ],
+    'cmdbmapview' => ['name' => 'View infrastructure map'],
+    'cmdbracksmanage' => ['name' => 'Manage server rooms, racks and equipment placement'],
+    'cmdbmapmanage' => ['name' => 'Arrange and save map layout'],
+    'cmdbrelationships' => ['name' => 'Manage item and asset links'],
+    'cmdbtypes' => ['name' => 'Manage configuration types'],
+    'cmdbservices' => ['name' => 'Manage service items'],
+    'cmdbincidents' => ['name' => 'Manage incidents and automatic downtime status'],
+    'cmdbversionsrestore' => ['name' => 'Restore configuration versions'],
+    'cmdbstatus' => ['name' => 'Update operational status'],
+    'cmdbreports' => ['name' => 'View CMDB reports'],
+    'cmdbexport' => ['name' => 'Export CMDB reports'],
+    'cmdb-global-access' => ['name' => 'All CMDB locations, including unassigned items'],
+    'cmdblocationsall' => ['name' => 'All CMDB locations, including unassigned items'],
 ];

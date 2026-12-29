@@ -211,6 +211,8 @@ class RestoreFromBackup extends Command
         'public/uploads/favicon-uploaded.*',
     ];
 
+    public const SIGNED_NOTES_DIRECTORY = 'storage/private_uploads/signed_notes';
+
     /**
      * Create a new command instance.
      *
@@ -308,6 +310,7 @@ class RestoreFromBackup extends Command
             'storage/private_uploads/imports',
             'storage/private_uploads/locations',
             'storage/private_uploads/licenses',
+            self::SIGNED_NOTES_DIRECTORY,
             'storage/private_uploads/signatures',
             'storage/private_uploads/users',
         ];

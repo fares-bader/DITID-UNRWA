@@ -10,73 +10,76 @@
 @section('content')
 
     {{-- Row: Report Links --}}
-    <div class="row" style="padding-bottom: 10px;">
+    <x-workspace-filter :label="trans('general.workspace_search_reports')" target=".workspace-links > div" />
+    <div class="workspace-links">
 
         @can('activity.view')
         <div class="col-md-3 col-sm-6">
-            <a href="{{ route('reports.activity') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('reports.activity') }}" class="btn btn-block">
                 <x-icon type="history" class="fa-fw"/> {{ trans('general.activity_report') }}
             </a>
         </div>
         @endcan
 
         <div class="col-md-3 col-sm-6">
-            <a href="{{ url('reports/custom') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('reports/custom') }}" class="btn btn-block">
                 <x-icon type="assets" class="fa-fw"/> {{ trans('general.custom_report') }}
             </a>
         </div>
 
         <div class="col-md-3 col-sm-6">
-            <a href="{{ route('reports.custom.component') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('reports.custom.component') }}" class="btn btn-block">
                 <x-icon type="components" class="fa-fw"/> {{ trans('general.custom_component_report') }}
             </a>
         </div>
 
         <div class="col-md-3 col-sm-6">
-            <a href="{{ route('reports.custom.consumable') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('reports.custom.consumable') }}" class="btn btn-block">
                 <x-icon type="consumables" class="fa-fw"/> {{ trans('general.custom_consumable_report') }}
             </a>
         </div>
 
-        <div class="col-md-3 col-sm-6">
-            <a href="{{ route('reports.audit') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
-                <x-icon type="audit" class="fa-fw"/> {{ trans('general.audit_report') }}
-            </a>
-        </div>
+        @can('activity.view')
+            <div class="col-md-3 col-sm-6">
+                <a href="{{ route('reports.audit') }}" class="btn btn-block">
+                    <x-icon type="audit" class="fa-fw"/> {{ trans('general.audit_report') }}
+                </a>
+            </div>
+        @endcan
 
         <div class="col-md-3 col-sm-6">
-            <a href="{{ url('reports/depreciation') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('reports/depreciation') }}" class="btn btn-block">
                 <x-icon type="depreciation" class="fa-fw"/> {{ trans('general.depreciation_report') }}
             </a>
         </div>
 
         <div class="col-md-3 col-sm-6">
-            <a href="{{ url('reports/licenses') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('reports/licenses') }}" class="btn btn-block">
                 <x-icon type="licenses" class="fa-fw"/> {{ trans('general.license_report') }}
             </a>
         </div>
 
         <div class="col-md-3 col-sm-6">
-            <a href="{{ route('ui.reports.maintenances') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('ui.reports.maintenances') }}" class="btn btn-block">
                 <x-icon type="maintenances" class="fa-fw"/> {{ trans('general.asset_maintenance_report') }}
             </a>
         </div>
 
         <div class="col-md-3 col-sm-6">
-            <a href="{{ url('reports/unaccepted_assets') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('reports/unaccepted_assets') }}" class="btn btn-block">
                 <x-icon type="assets" class="fa-fw"/> {{ trans('general.unaccepted_asset_report') }}
             </a>
         </div>
 
         <div class="col-md-3 col-sm-6">
-            <a href="{{ url('reports/accessories') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+            <a href="{{ route('reports/accessories') }}" class="btn btn-block">
                 <x-icon type="accessories" class="fa-fw"/> {{ trans('general.accessory_report') }}
             </a>
         </div>
 
         @can('document_center.view')
             <div class="col-md-3 col-sm-6">
-                <a href="{{ route('document.center') }}" class="btn btn-theme btn-block" style="margin-bottom: 10px; white-space: normal; text-align: left; padding-left: 15px;">
+                <a href="{{ route('document.center') }}" class="btn btn-block">
                     <x-icon type="history" class="fa-fw"/> {{ trans('general.load_note_delivery_report') }}
                 </a>
             </div>
@@ -90,7 +93,7 @@
         <div class="col-md-12">
             <div class="well well-sm" style="margin-bottom:15px;">
                 <form class="form-inline" style="margin-bottom: 10px; border-bottom: var(--box-header-bottom-border)">
-                    <label style="font-weight:bold; white-space:nowrap;">{{ trans('general.time_range') }}:</label>
+                    <label for="chartTimeRange">{{ trans('general.time_range') }}:</label>
                     <select id="chartTimeRange" class="form-control input-sm" style="width:auto;">
                         <option value="7">{{ trans('general.last_n_days', ['days' => 7]) }}</option>
                         <option value="14">{{ trans('general.last_n_days', ['days' => 14]) }}</option>
@@ -110,9 +113,9 @@
                     </div>
                 </form>
 
-                <div class="row" style="margin-bottom:-15px;">
+                <div class="row report-stats">
                     <div class="col-lg-3 col-sm-6">
-                        <a href="{{ route('reports.audit') }}">
+                        @can('activity.view')<a href="{{ route('reports.audit') }}">@endcan
                             <div class="info-box {{ $audit_alert_count > 0 ? 'bg-red' : 'bg-green' }}">
                                     <span class="info-box-icon" aria-hidden="true">
                                         <x-icon type="audit"/>
@@ -127,11 +130,10 @@
                                     </div>
                                 </div>
                             </div>
-                        </a>
-
+                        @can('activity.view')</a>@endcan
                     </div>
                     <div class="col-lg-3 col-sm-6">
-                        <a href="{{ url('reports/custom') }}">
+                        <a href="{{ route('reports/custom') }}">
                             <div class="info-box {{ $checkin_alert_count > 0 ? 'bg-red' : 'bg-green' }}">
                                     <span class="info-box-icon " aria-hidden="true">
                                         <x-icon type="assets"/>
@@ -169,7 +171,7 @@
                         </a>
                     </div>
                     <div class="col-lg-3 col-sm-6">
-                        <a href="{{ url('reports/licenses') }}">
+                        <a href="{{ route('reports/licenses') }}">
                             <div class="info-box {{ $licenses_low_count > 0 ? 'bg-red' : 'bg-green' }}">
                                     <span class="info-box-icon" aria-hidden="true">
                                         <x-icon type="licenses"/>
@@ -352,7 +354,14 @@
 
 @push('css')
 <style>
-.info-box .info-box-text { text-transform: none; }
+.report-stats { display:flex; flex-wrap:wrap; row-gap:12px; margin-block:14px 0; }
+.report-stats > div { width:100%; }
+@media(min-width:768px){ .report-stats > div { width:50%; } }
+@media(min-width:1200px){ .report-stats > div { width:25%; } }
+.report-stats .info-box { display:flex; align-items:center; gap:12px; height:100%; margin:0; border-radius:10px; padding:12px; box-shadow:none; }
+.report-stats .info-box-icon { flex:none; width:48px; height:48px; line-height:48px; font-size:24px; border-radius:10px; }
+.report-stats .info-box-content { margin:0; padding:0; min-width:0; }
+.report-stats .info-box-text { text-transform:none; white-space:normal; }
 
 .info-box-more {
     display: inline;

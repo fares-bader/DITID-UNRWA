@@ -1,15 +1,16 @@
 <?php
 
 return [
+    'shift_select' => 'لتحديد عدة صفوف أو إلغاء تحديدها، اختر الصف الأول ثم اضغط مطوّلاً على <kbd>Shift</kbd> واختر الصف الأخير.',
 
     'actions' => 'الإجراءات',
     'action' => 'الإجراء',
     'by' => 'بواسطة',
     'item' => 'عنصر',
-    'no_matching_records' => 'No matching records found',
-    'load_error_title' => 'Could not load results',
-    'load_error_body' => 'The server returned an error. Please try again in a moment. If this keeps happening, check the application log.',
-    'load_error_http_status' => 'HTTP status',
-    'load_error_session_expired' => 'Your session has expired. Reloading the page.',
+    'no_matching_records' => 'لم يُعثر على نتائج مطابقة',
+    'load_error_title' => 'تعذّر تحميل النتائج',
+    'load_error_body' => 'حدث خطأ في الخادم. أعد المحاولة بعد قليل، وإذا استمرت المشكلة راجع سجل التطبيق.',
+    'load_error_http_status' => 'رمز الاستجابة',
+    'load_error_session_expired' => 'انتهت جلستك. جارٍ إعادة تحميل الصفحة.',
 
 ];

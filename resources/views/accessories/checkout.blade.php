@@ -7,7 +7,7 @@
 @stop
 
 @section('header_right')
-    <a href="{{ URL::previous() }}" class="btn btn-primary pull-right">{{ trans('general.back') }}</a>
+    <x-button.icon icon="back" :label="trans('general.back')" :href="URL::previous()" class="btn-default" />
 @stop
 
 {{-- Page content --}}
@@ -36,6 +36,7 @@
 
             <x-form.static :label="trans('admin/components/general.remaining')">{{ $accessory->numRemaining() }}</x-form.static>
 
+            <h3 class="workspace-section-title"><i class="fas fa-user-check" aria-hidden="true"></i>{{ trans('general.workspace_assignment') }}</h3>
             @include ('partials.forms.checkout-selector', ['user_select' => 'true', 'asset_select' => 'true', 'location_select' => 'true'])
             <x-input.user-select
                 :label="trans('general.user')"

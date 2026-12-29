@@ -15,6 +15,7 @@ class CmdbObjectType extends Model
     protected $fillable = [
         'name',
         'icon',
+        'is_service',
         'description',
         'schema_definition',
         'default_location_id',

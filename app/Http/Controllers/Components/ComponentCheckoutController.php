@@ -140,7 +140,7 @@ class ComponentCheckoutController extends Controller
                 'asset_id' => $request->input('asset_id'),
                 'note' => $request->input('note'),
             ]);
-        });
+        }, 3);
 
         if ($overAllocated) {
             return redirect()->back()->withInput()->with('error', trans('admin/components/message.checkout.unavailable', [

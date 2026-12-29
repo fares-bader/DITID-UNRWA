@@ -85,6 +85,7 @@
                         input_div_class="col-md-8"
                     />
 
+                    <h3 class="workspace-section-title"><i class="fas fa-arrow-rotate-left" aria-hidden="true"></i>{{ trans('general.workspace_return') }}</h3>
                     {{-- Status. The select gets id=modal-statuslabel_types
                          because the JS at the bottom of the page keys the
                          requestable-wrapper visibility toggle on that id. --}}

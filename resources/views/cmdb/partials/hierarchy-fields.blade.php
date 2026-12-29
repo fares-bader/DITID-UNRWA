@@ -15,7 +15,8 @@
     <label for="{{ $idPrefix }}-location">{{ trans('general.cmdb_location') }}</label>
     <select class="form-control cmdb-hierarchy-parent" id="{{ $idPrefix }}-location" name="{{ $namePrefix }}location_id" data-child-select="#{{ $idPrefix }}-sublocation">
         <option value="">{{ $emptyLocationLabel }}</option>
-        @foreach ($locations->whereNull('parent_id') as $location)
+        @foreach ($locations as $location)
+            @continue($location->parent_id && !$locations->contains('parent_id', $location->id) && $selectedLocation !== (string) $location->id)
             <option value="{{ $location->id }}" @selected($selectedLocation === (string) $location->id)>{{ $location->name }}</option>
         @endforeach
     </select>

@@ -11,7 +11,7 @@
     <x-tabs.nav-item
         name="{{ $name }}"
         icon_type="{{ $icon_type }}"
-        label="{{ trans('general.users') }}"
+        :label="$label"
         count="{{ $count }}"
         tooltip="{{ $tooltip ?? $label }}"
     />

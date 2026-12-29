@@ -1,3 +1,4 @@
+<x-workspace-filter :label="trans('general.workspace_search_permissions')" target=".workspace-permission" />
 
 @foreach ($permissions as $main_section => $main_section_permission)
 
@@ -17,10 +18,11 @@
   @if (str_slug($main_section) == 'superuser' && !auth()->user()->isSuperUser())
       @continue
   @endif
-  @if (str_slug($main_section) == 'admin' && !auth()->user()->hasAccess('admin'))
+  @if (in_array($sectionPermission['permission'], ['admin', 'cmdb.locations.all'], true) && !auth()->user()->hasAccess('admin'))
       @continue
   @endif
 
+  <div class="workspace-permission">
   <div class="form-group {{ ($sectionPermission['permission']!='superuser') ? ' nonsuperuser' : '' }}{{ ( ($sectionPermission['permission']!='superuser') && ($sectionPermission['permission']!='admin')) ? ' nonadmin' : '' }}">
 
       <!-- start callout legend for major sections -->
@@ -202,6 +204,5 @@
       </div>
   @endif
 
+  </div>
 @endforeach
-
-

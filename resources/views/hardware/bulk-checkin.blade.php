@@ -24,6 +24,7 @@
                         {{ trans('admin/hardware/form.tag') }}
                     </x-slot:header>
 
+                    <x-selection-count />
                     <x-input.asset-select
                         :label="trans('general.assets')"
                         name="selected_assets"

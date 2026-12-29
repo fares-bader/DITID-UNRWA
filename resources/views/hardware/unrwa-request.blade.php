@@ -4,7 +4,6 @@
 
 @push('css')
 <style>
-    .unrwa-request-page { max-width: 1120px; margin: 0 auto; }
     .unrwa-request-page .request-intro { padding: 28px 30px; color: #fff; background: linear-gradient(120deg, #064b88, #087e8b); border-radius: 4px 4px 0 0; }
     .unrwa-request-page .request-intro h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; }
     .unrwa-request-page .request-intro p { max-width: 720px; margin: 0; opacity: .92; }

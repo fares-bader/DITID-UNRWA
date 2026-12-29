@@ -6,6 +6,7 @@
     'show_column_search' => null,
     'show_advanced_search' => null,
     'show_search' => true,
+    'show_export' => null,
     'fixed_number' => null,
     'fixed_right_number' => null,
     'sort_order' => 'asc',
@@ -23,10 +24,7 @@
      misplaced tooltips when the container reflowed and drifted in
      height with long-content rows. --}}
 @if ($reorderable_columns)
-    <p class="text-muted snipe-column-reorder-hint">
-        <i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i>
-        {{ trans('general.reorder_columns_help') }}
-    </p>
+    <x-table.smart-views :table-id="$name.'ListingTable'"/>
 @endif
 
 <table
@@ -51,6 +49,9 @@
          the modal-driven advanced search, it also gets shareable ?filter[...] URLs. --}}
     data-advanced-search-deeplink="{{ filter_var($show_advanced_search, FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false' }}"
     data-search="{{ $show_search }}"
+    @if (!is_null($show_export))
+        data-show-export="{{ $show_export ? 'true' : 'false' }}"
+    @endif
     data-footer-style="footerStyle"
     data-show-footer="true"
 

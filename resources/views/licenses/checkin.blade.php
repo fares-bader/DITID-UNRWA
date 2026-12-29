@@ -8,8 +8,7 @@
 
 
 @section('header_right')
-    <a href="{{ URL::previous() }}" class="btn btn-primary pull-right">
-        {{ trans('general.back') }}</a>
+    <x-button.icon icon="back" :label="trans('general.back')" :href="URL::previous()" class="btn-default" />
 @stop
 
 {{-- Page content --}}
@@ -17,7 +16,7 @@
     <div class="row">
         <!-- left column -->
         <div class="col-md-8">
-            <form class="form-horizontal" method="post" action="{{ route('licenses.checkin.save', ['licenseId'=>$licenseSeat->id, 'backTo'=>$backto] ) }}" autocomplete="off">
+            <form class="form-horizontal workspace-form" method="post" action="{{ route('licenses.checkin.save', ['licenseId'=>$licenseSeat->id, 'backTo'=>$backto] ) }}" autocomplete="off">
                 {{csrf_field()}}
 
                 <div class="box box-default">
@@ -71,11 +70,18 @@
             </div>
             @endcan
 
+            <h3 class="workspace-section-title"><i class="fas fa-arrow-rotate-left" aria-hidden="true"></i>{{ trans('general.workspace_return') }}</h3>
+            @if ($licenseSeat->user && auth()->user()->can('view', $licenseSeat->user))
+                <x-form.static :label="trans('general.checkin_from')">{{ $licenseSeat->user->display_name }}</x-form.static>
+            @elseif ($licenseSeat->asset && auth()->user()->can('view', $licenseSeat->asset))
+                <x-form.static :label="trans('general.checkin_from')">{{ $licenseSeat->asset->present()->fullName }}</x-form.static>
+            @endif
+
             <!-- Note -->
             <div class="form-group {{ $errors->has('notes') ? 'error' : '' }}">
-                <label for="note" class="col-md-3 control-label">{{ trans('general.checkin_note') }}</label>
+                <label for="notes" class="col-md-3 control-label">{{ trans('general.checkin_note') }}</label>
                 <div class="col-md-8">
-                    <textarea class="form-control" id="notes" name="notes" rows="5"></textarea>
+                    <textarea class="form-control" id="notes" name="notes" rows="5">{{ old('notes') }}</textarea>
                     <x-form.error name="notes" />
                 </div>
             </div>
@@ -88,7 +94,8 @@
                                 'target' => trans('admin/hardware/form.redirect_to_type', ['type' => trans('general.user')]),
                                ]"
                         />
-                    </div> <!-- /.box-->
+                    </div> <!-- /.box-body -->
+                </div> <!-- /.box -->
             </form>
         </div> <!-- /.col-md-7-->
     </div>

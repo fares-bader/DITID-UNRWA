@@ -2,35 +2,70 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
-use App\Models\AssetModel;
 use App\Models\Actionlog;
 use App\Models\Asset;
+use App\Models\AssetModel;
+use App\Models\Category;
 use App\Models\UnrwaAssetRequest;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class UnrwaRequestController extends Controller
 {
-public function index()
+    private function availableAssets(): Builder
+    {
+        return Asset::query()->withoutTransferReservations()->whereNull('assets.assigned_to')
+            ->whereHas('status', fn (Builder $status) => $status->where('deployable', 1)->where('pending', 0)->where('archived', 0));
+    }
+
+    public function index(Request $request): View
     {
         $this->authorize('unrwa_requests.view');
-        $user = Auth::user();
-
-        $requestStatus = request()->query('status');
-        $requestsQuery = UnrwaAssetRequest::with(['user', 'category', 'assetModel'])
-            ->withCount('fulfilledAssets')
-            ->orderByRaw("FIELD(status, 'Pending', 'Fulfilled', 'Canceled') ASC")
-            ->orderByRaw("FIELD(request_tier, 'Manager/Admin', 'User') ASC")
-            ->orderBy('created_at', 'desc');
-
-        if (in_array($requestStatus, ['Pending', 'Fulfilled', 'Canceled'], true)) {
-            $requestsQuery->where('status', $requestStatus);
+        $status = ucfirst(strtolower($request->string('status')->trim()->toString()));
+        $group = $request->string('group')->toString();
+        $search = $request->string('q')->trim()->limit(191, '')->toString();
+        $links = DB::table('unrwa_asset_request_assets')->select('request_id')->whereNotNull('batch_id');
+        $requestsQuery = UnrwaAssetRequest::with(['user', 'category', 'assetModel'])->withCount('fulfilledAssets');
+        if (in_array($status, ['Pending', 'Fulfilled', 'Canceled'], true)) {
+            $requestsQuery->where('status', $status);
         }
+        if (in_array($group, ['grouped', 'individual'], true)) {
+            $requestsQuery->whereIn('id', clone $links, 'and', $group === 'individual');
+        }
+        if ($search !== '') {
+            $requestsQuery->where(function (Builder $query) use ($search, $links): void {
+                $like = '%'.$search.'%';
+                $query->where('notes', 'like', $like)->orWhere('id', 'like', $like)
+                    ->orWhereHas('category', fn (Builder $q) => $q->where('name', 'like', $like))
+                    ->orWhereHas('assetModel', fn (Builder $q) => $q->where('name', 'like', $like))
+                    ->orWhereHas('user', function (Builder $user) use ($search): void {
+                        foreach (explode(' ', $search) as $word) {
+                            $user->where(fn (Builder $q) => $q->where('first_name', 'like', '%'.$word.'%')->orWhere('last_name', 'like', '%'.$word.'%')->orWhere('username', 'like', '%'.$word.'%'));
+                        }
+                    })->orWhereIn('id', (clone $links)->where('batch_id', 'like', '%'.preg_replace('/^batch +/i', '', $search).'%'));
+            });
+        }
+        $requests = $requestsQuery->orderByRaw("CASE status WHEN 'Pending' THEN 0 WHEN 'Fulfilled' THEN 1 ELSE 2 END")
+            ->orderByRaw("CASE request_tier WHEN 'Manager/Admin' THEN 0 ELSE 1 END")
+            ->latest()->orderByDesc('id')->paginate(25)->withQueryString();
 
-        $requests = $requestsQuery->get();
+        $pending = $requests->getCollection()->where('status', 'Pending');
+        $counts = $this->availableAssets()->join('models as requested_models', 'requested_models.id', '=', 'assets.model_id')
+            ->whereNull('requested_models.deleted_at')->whereIn('requested_models.category_id', $pending->pluck('category_id')->unique())
+            ->select('requested_models.category_id', 'assets.model_id')->selectRaw('COUNT(*) AS available')
+            ->groupBy('requested_models.category_id', 'assets.model_id')->get();
+        $modelCounts = $counts->keyBy('model_id');
+        $categoryCounts = $counts->groupBy('category_id')->map->sum('available');
+        $originalLogs = Actionlog::query()->join('unrwa_asset_request_assets as link', 'link.checkout_action_log_id', '=', 'action_logs.id')
+            ->join('unrwa_asset_requests as original', 'original.id', '=', 'link.request_id')
+            ->whereIn('link.request_id', $requests->pluck('id'))->whereColumn('link.asset_id', 'action_logs.item_id')
+            ->whereColumn('original.user_id', 'action_logs.target_id')->where('action_logs.target_type', User::class)
+            ->where('action_logs.item_type', Asset::class)->where('action_logs.action_type', 'checkout')
+            ->select('link.request_id')->selectRaw('MIN(action_logs.id) AS log_id')->groupBy('link.request_id')->pluck('log_id', 'request_id');
 
         $categories = Category::where('category_type', 'asset')->orderBy('name', 'asc')->get();
         $models = AssetModel::orderBy('name', 'asc')->get();
@@ -70,40 +105,19 @@ public function index()
                 : min($req->quantity, $req->fulfilled_assets_count);
             $req->remaining_quantity = max(0, $req->quantity - $req->fulfilled_quantity);
 
-            if ($req->status == 'Pending') {
-                $req->available_count = \App\Models\Asset::whereNull('assigned_to')
-                    ->whereHas('status', function($q) {
-                        $q->where('deployable', 1)->where('pending', 0)->where('archived', 0);
-                    })
-                    ->whereHas('model', function($q) use ($req) {
-                        $q->where('category_id', $req->category_id);
-                        if ($req->model_id) { $q->where('id', $req->model_id); }
-                    })->count();
-            } else {
-                $req->available_count = '-';
-            }
-
+            $modelCount = $modelCounts->get($req->model_id);
+            $req->available_count = $req->model_id
+                ? ($modelCount && $modelCount->category_id === $req->category_id ? $modelCount->available : 0)
+                : $categoryCounts->get($req->category_id, 0);
+            $req->log_id = $originalLogs->get($req->id);
             $req->batch_groups = collect($batchRequestLinks->get($req->id, []))
                 ->map(fn ($link) => $batchGroups->get($link->batch_id))
                 ->filter()
                 ->unique('batch_id')
                 ->values();
-            $req->batch_search_term = $req->batch_groups
-                ->map(fn ($batch) => 'batch '.$batch->display_id)
-                ->implode(' ');
-
-            if ($req->status == 'Fulfilled' && $req->fulfilled_at && $req->fulfilled_asset_id) {
-                $log = \App\Models\Actionlog::where('item_id', $req->fulfilled_asset_id)
-                    ->where('item_type', \App\Models\Asset::class)
-                    ->where('action_type', 'checkout')
-                    ->orderBy('id', 'desc')
-                    ->first();
-                    
-                $req->log_id = $log ? $log->id : null;
-            }
         }
 
-        return view('hardware.unrwa-requested', compact('requests', 'categories', 'models'));
+        return view('hardware.unrwa-requested', compact('requests', 'categories', 'models', 'status', 'group', 'search'));
     }
 
     public function show(int $id): View
@@ -133,18 +147,14 @@ public function index()
         $checkoutLogs = Actionlog::with(['adminuser', 'location'])
             ->where('item_type', Asset::class)
             ->where('action_type', 'checkout')
-            ->whereIn('item_id', $assets->pluck('id'))
-            ->orderByDesc('created_at')
-            ->get();
-        $logsById = $checkoutLogs->keyBy('id');
-        $latestLogsByAsset = $checkoutLogs->groupBy('item_id')->map->first();
+            ->where('target_type', User::class)->where('target_id', $assetRequest->user_id)
+            ->whereIn('id', $assets->pluck('pivot.checkout_action_log_id')->filter())->get()->keyBy('id');
         $batchColors = ['#006d77', '#6b4c9a', '#a24b00', '#236b45', '#a83246', '#365f91'];
 
         foreach ($assets as $asset) {
             $checkoutLogId = $asset->pivot?->checkout_action_log_id;
-            $asset->setRelation('checkoutLog', $checkoutLogId
-                ? $logsById->get($checkoutLogId)
-                : $latestLogsByAsset->get($asset->id));
+            $original = $checkoutLogs->get($checkoutLogId);
+            $asset->setRelation('checkoutLog', $original?->item_id == $asset->id ? $original : null);
 
             $batchId = $asset->pivot?->batch_id;
             $asset->batchDisplayId = $batchId ? strtoupper(substr(str_replace('-', '', $batchId), 0, 8)) : null;
@@ -173,14 +183,8 @@ public function index()
 
         $models = collect();
         if ($isManagerOrAdmin) {
-            $models = AssetModel::orderBy('name', 'asc')->get()->map(function($model) {
-                $model->available_count = \App\Models\Asset::where('model_id', $model->id)
-                    ->whereNull('assigned_to')
-                    ->whereHas('status', function($q) {
-                        $q->where('deployable', 1)->where('pending', 0)->where('archived', 0);
-                    })->count();
-                return $model;
-            });
+            $models = AssetModel::orderBy('name')->addSelect(['available_count' => $this->availableAssets()
+                ->whereColumn('assets.model_id', 'models.id')->selectRaw('COUNT(*)')])->get();
         }
 
         $requestHistory = UnrwaAssetRequest::with(['category', 'assetModel', 'parentRequest'])
@@ -199,18 +203,18 @@ public function index()
         $isManagerOrAdmin = $user->isSuperUser() || $user->hasAccess('admin');
 
         $request->validate([
-            'category_id'   => 'required|array',
+            'category_id' => 'required|array',
             'category_id.*' => 'required|exists:categories,id',
-            'model_id'      => 'nullable|array',
-            'quantity'      => 'required|array',
-            'quantity.*'    => 'required|integer|min:1|max:50',
-            'notes'         => 'nullable|array',
+            'model_id' => 'nullable|array',
+            'quantity' => 'required|array',
+            'quantity.*' => 'required|integer|min:1|max:50',
+            'notes' => 'nullable|array',
         ]);
 
         $requestTier = $isManagerOrAdmin ? 'Manager/Admin' : 'User';
 
         foreach ($request->category_id as $index => $cat_id) {
-            $assetRequest = new UnrwaAssetRequest();
+            $assetRequest = new UnrwaAssetRequest;
             $assetRequest->user_id = $user->id;
             $assetRequest->category_id = $cat_id;
             $assetRequest->quantity = $request->quantity[$index];
@@ -218,25 +222,24 @@ public function index()
             $assetRequest->notes = $request->notes[$index] ?? null;
             $assetRequest->status = 'Pending';
 
-            if ($isManagerOrAdmin && !empty($request->model_id[$index])) {
+            if ($isManagerOrAdmin && ! empty($request->model_id[$index])) {
                 $assetRequest->model_id = $request->model_id[$index];
             }
 
             $assetRequest->save();
         }
 
-        return redirect()->back()->with('success', 'Your requests have been submitted successfully!');
+        return redirect()->back()->with('success', trans('general.request_submitted_ok'));
     }
 
     public function update(Request $request, $id)
     {
         $this->authorize('unrwa_requests.edit');
         $user = Auth::user();
-        
 
         $request->validate([
             'category_id' => 'required|exists:categories,id',
-            'quantity'    => 'required|integer|min:1',
+            'quantity' => 'required|integer|min:1',
         ]);
 
         $assetRequest = UnrwaAssetRequest::findOrFail($id);
@@ -248,7 +251,7 @@ public function index()
         }
         $assetRequest->save();
 
-        return redirect()->back()->with('success', 'Request updated successfully.');
+        return redirect()->back()->with('success', trans('general.request_updated_ok'));
     }
 
     public function cancel($id)
@@ -260,7 +263,7 @@ public function index()
         $assetRequest->status = 'Canceled';
         $assetRequest->save();
 
-        return redirect()->back()->with('success', 'Request has been canceled/rejected.');
+        return redirect()->back()->with('success', trans('general.request_canceled_ok'));
     }
 
     public function fulfill($id)
@@ -274,29 +277,28 @@ public function index()
             ->findOrFail($id);
 
         if ($request->status !== 'Pending') {
-            return redirect()->route('unrwa.requests.manage')->with('error', 'This request is no longer pending.');
+            return redirect()->route('unrwa.requests.manage')->with('error', trans('general.request_not_pending'));
         }
 
         $request->remaining_quantity = max(0, $request->quantity - $request->fulfilled_assets_count);
 
         if ($request->remaining_quantity === 0) {
-            return redirect()->route('unrwa.requests.manage')->with('success', 'This request has already been fulfilled.');
+            return redirect()->route('unrwa.requests.manage')->with('success', trans('general.request_completed_already'));
         }
 
-        $query = \App\Models\Asset::with(['model', 'location', 'status'])
-            ->whereNull('assigned_to')
-            ->whereHas('status', function($q) {
-                $q->where('deployable', 1)->where('pending', 0)->where('archived', 0);
-            })
-            ->whereHas('model', function($q) use ($request) {
+        $query = $this->availableAssets()->with(['model', 'location', 'status'])
+            ->whereHas('model', function ($q) use ($request) {
                 $q->where('category_id', $request->category_id);
-                if ($request->model_id) { $q->where('id', $request->model_id); }
+                if ($request->model_id) {
+                    $q->where('id', $request->model_id);
+                }
             });
 
         $availableAssets = $query->get();
 
         return view('hardware.unrwa-fulfill', compact('request', 'availableAssets'));
     }
+
     public function bulkFulfill(Request $request)
     {
         $this->authorize('unrwa_requests.fulfill');
@@ -304,8 +306,8 @@ public function index()
         $user = Auth::user();
 
         $requestIds = array_values(array_unique($request->input('request_ids', [])));
-        if (!$requestIds || count($requestIds) == 0) {
-            return redirect()->back()->with('error', 'Please select at least one request.');
+        if (! $requestIds || count($requestIds) == 0) {
+            return redirect()->back()->with('error', trans('general.request_select_one'));
         }
 
         $requests = UnrwaAssetRequest::with(['user', 'category', 'assetModel'])
@@ -315,27 +317,27 @@ public function index()
             ->get();
 
         if ($requests->isEmpty() || $requests->count() !== count($requestIds)) {
-            return redirect()->back()->with('error', 'One or more selected requests are no longer pending. Refresh the request list and try again.');
+            return redirect()->back()->with('error', trans('general.request_not_pending'));
         }
 
         $userIds = $requests->pluck('user_id')->unique();
         if ($userIds->count() > 1) {
-            return redirect()->back()->with('error', 'You can only combine requests belonging to the SAME user.');
+            return redirect()->back()->with('error', trans('general.request_one_user'));
         }
 
         $targetUser = $requests->first()->user;
 
+        $categoryIds = $requests->whereNull('model_id')->pluck('category_id')->unique();
+        $modelIds = $requests->pluck('model_id')->filter()->unique();
+        $assets = $this->availableAssets()->with(['model', 'location', 'status'])
+            ->whereHas('model', fn (Builder $query) => $query->whereIn('category_id', $categoryIds)->orWhereIn('id', $modelIds))->get();
+        $byModel = $assets->groupBy('model_id');
+        $byCategory = $assets->groupBy('model.category_id');
         foreach ($requests as $req) {
             $req->remaining_quantity = max(0, $req->quantity - $req->fulfilled_assets_count);
-            $req->availableAssets = \App\Models\Asset::with(['model', 'location', 'status'])
-                ->whereNull('assigned_to')
-                ->whereHas('status', function($q) {
-                    $q->where('deployable', 1)->where('pending', 0)->where('archived', 0);
-                })
-                ->whereHas('model', function($q) use ($req) {
-                    $q->where('category_id', $req->category_id);
-                    if ($req->model_id) { $q->where('id', $req->model_id); }
-                })->get();
+            $req->availableAssets = $req->model_id
+                ? $byModel->get($req->model_id, (new Asset)->newCollection())->where('model.category_id', $req->category_id)->values()
+                : $byCategory->get($req->category_id, (new Asset)->newCollection());
         }
 
         return view('hardware.unrwa-bulk-fulfill', compact('requests', 'targetUser'));

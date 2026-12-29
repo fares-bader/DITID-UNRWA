@@ -49,6 +49,7 @@ storage/dumps/*
 storage/laravel-backups
 storage/logs/*
 storage/private_uploads/users/*
+storage/private_uploads/signed_notes/
 tests/_data/scenarios
 tests/_output/*
 tests/_support/_generated/*

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Inventory;
 
 use App\Models\Accessory;
+use App\Models\Actionlog;
 use App\Models\Asset;
 use App\Models\AssetModel;
 use App\Models\CmdbObject;
@@ -32,6 +33,8 @@ class InventoryDashboardWarehouseAccessTest extends TestCase
 
         $this->actingAs($manager)->get(route('inventory.dashboard', ['type' => 'assets', 'group' => $ownModel->id]))
             ->assertOk()->assertViewHas('selectedWarehouse', $warehouse->id)
+            ->assertSee('aria-label="'.trans('general.inventory_clear_filters').'"', false)
+            ->assertDontSee('href="'.route('hardware.create').'"', false)
             ->assertViewHas('summary', fn ($summary) => $summary['assets']['total'] === 1 && $summary['accessories']['total'] === 3 && $summary['consumables']['total'] === 4 && $summary['components']['total'] === 5)
             ->assertViewHas('groups', fn ($groups) => $groups->total() === 1 && (int) $groups->first()->total_count === 1)
             ->assertViewHas('items', fn ($items) => $items->total() === 1 && $items->first()['name'] === $asset->asset_tag && $items->first()['url'] === null)
@@ -57,6 +60,21 @@ class InventoryDashboardWarehouseAccessTest extends TestCase
             ->assertOk()->assertViewHas('summary', fn ($summary) => $summary['assets']['total'] === 1)
             ->assertSee('warehouse='.$warehouse->id);
         $this->get(route('inventory.dashboard', ['warehouse' => ['invalid']]))->assertUnprocessable();
+    }
+
+    public function test_inventory_group_actions_use_the_selected_resource_and_keep_the_warehouse_when_clearing_filters(): void
+    {
+        $this->actingAs(User::factory()->superuser()->create());
+        $warehouse = Location::factory()->create(['is_warehouse' => true]);
+        foreach (['assets', 'cmdb', 'licenses', 'accessories', 'consumables', 'components'] as $type) {
+            $scope = ['type' => $type, 'group_by' => 'category', 'warehouse' => $warehouse->id];
+            $label = $type === 'assets'
+                ? trans('admin/hardware/form.create')
+                : trans('general.inventory_quick_access').' · '.trans('general.inventory_type_'.$type);
+            $this->get(route('inventory.dashboard', $scope + ['group' => 1]))->assertOk()
+                ->assertSee('aria-label="'.$label.'"', false)
+                ->assertSee(route('inventory.dashboard', $scope));
+        }
     }
 
     public function test_individual_grants_allow_several_warehouses_without_resource_permissions(): void
@@ -149,7 +167,7 @@ class InventoryDashboardWarehouseAccessTest extends TestCase
 
     public function test_cmdb_inventory_is_scoped_to_its_location(): void
     {
-        $manager = User::factory()->create(['permissions' => json_encode(['inventory_dashboard.view' => 1])]);
+        $manager = User::factory()->create(['permissions' => json_encode(['inventory_dashboard.view' => 1, 'cmdb.view' => 1, 'cmdb.locations.all' => 1])]);
         $warehouse = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
         $visible = CmdbObject::factory()->create(['location_id' => $warehouse->id]);
         $hidden = CmdbObject::factory()->create(['location_id' => Location::factory()->create()->id]);
@@ -236,5 +254,20 @@ class InventoryDashboardWarehouseAccessTest extends TestCase
             $compiled = app('blade.compiler')->compileString(file_get_contents(resource_path('views/'.$view.'.blade.php')));
             $this->assertIsArray(token_get_all($compiled, TOKEN_PARSE));
         }
+    }
+
+    public function test_warehouse_grants_are_logged_with_actor_and_old_and_new_ids(): void
+    {
+        $admin = User::factory()->superuser()->create();
+        $target = User::factory()->create();
+        $warehouse = Location::factory()->create(['is_warehouse' => true]);
+        $this->actingAs($admin);
+        $target->syncInventoryWarehousesWithLogging([$warehouse->id]);
+        $target->syncInventoryWarehousesWithLogging([]);
+        $logs = Actionlog::where('item_type', User::class)->where('item_id', $target->id)
+            ->where('log_meta', 'like', '%inventory_warehouse_ids%')->orderBy('id')->get();
+        $this->assertCount(2, $logs);
+        $this->assertSame($admin->id, (int) $logs->last()->created_by);
+        $this->assertSame(['old' => [$warehouse->id], 'new' => []], json_decode($logs->last()->log_meta, true)['inventory_warehouse_ids']);
     }
 }

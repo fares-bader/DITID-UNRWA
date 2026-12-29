@@ -28,7 +28,7 @@ class CmdbXlsxWriter
                 throw new RuntimeException('Unable to write the Excel worksheet.');
             }
 
-            fwrite($sheet, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><sheetData>');
+            fwrite($sheet, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="17" defaultColWidth="24"/><sheetData>');
             $rowNumber = 1;
             $this->appendRow($sheet, $headers, $rowNumber++, true);
 
@@ -42,7 +42,7 @@ class CmdbXlsxWriter
             fclose($sheet);
             $sheet = null;
 
-            $zip = new \ZipArchive();
+            $zip = new \ZipArchive;
             if ($zip->open($xlsxPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
                 throw new RuntimeException('Unable to create the Excel workbook archive.');
             }
@@ -91,6 +91,7 @@ class CmdbXlsxWriter
 
             if (is_int($value) || is_float($value)) {
                 $xml .= '<c r="'.$cellReference.'"'.$style.'><v>'.$value.'</v></c>';
+
                 continue;
             }
 

@@ -18,7 +18,8 @@
 
 {{-- Page content --}}
 @section('content')
-    <x-container columns="2">
+    <x-container columns="2" class="record-page">
+        <x-inventory-summary :item="$accessory" kind="accessories"/>
         <x-page-column class="col-md-9 main-panel">
 
 

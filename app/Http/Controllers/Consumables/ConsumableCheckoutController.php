@@ -136,7 +136,7 @@ class ConsumableCheckoutController extends Controller
                     'note' => $request->input('note'),
                 ]);
             }
-        });
+        }, 3);
 
         if ($overAllocated) {
             return redirect()->route('consumables.index')->with('error', trans('admin/consumables/message.checkout.unavailable', [

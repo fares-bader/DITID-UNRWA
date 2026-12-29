@@ -2,7 +2,7 @@
 
 @section('title'){{ trans('general.warehouse_transfer_details') }} #{{ $warehouseTransfer->id }} @parent @stop
 @section('header_right')
-    <a class="btn btn-default" href="{{ route('warehouse-transfers.index') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i> {{ trans('general.back') }}</a>
+    <x-button.icon icon="back" :label="trans('general.back')" :href="route('warehouse-transfers.index')" class="btn-default" />
 @endsection
 
 @push('css')
@@ -50,8 +50,8 @@
 
 @section('content')
 @php
-    $statusClass = match ($warehouseTransfer->status) { 'approved' => 'success', 'rejected' => 'danger', default => 'warning' };
-    $statusIcon = match ($warehouseTransfer->status) { 'approved' => 'fa-check-circle', 'rejected' => 'fa-times-circle', default => 'fa-clock' };
+    $statusClass = match ($warehouseTransfer->status) { 'approved' => 'success', 'rejected' => 'danger', 'cancelled' => 'default', default => 'warning' };
+    $statusIcon = match ($warehouseTransfer->status) { 'approved' => 'fa-check-circle', 'rejected' => 'fa-times-circle', 'cancelled' => 'fa-ban', default => 'fa-clock' };
     $personName = fn ($person) => $person?->display_name ?: (trim(($person?->first_name ?? '').' '.($person?->last_name ?? '')) ?: trans('general.na'));
 @endphp
 <x-container class="col-md-12 transfer-detail">
@@ -94,10 +94,18 @@
                         <div><dt>{{ trans('general.warehouse_transfer_rejected_by') }}</dt><dd>{{ $personName($warehouseTransfer->rejecter) }}</dd></div>
                         <div><dt>{{ trans('general.warehouse_transfer_rejected_at') }}</dt><dd><bdi dir="ltr">{{ $warehouseTransfer->rejected_at?->format('Y-m-d H:i') ?? trans('general.na') }}</bdi></dd></div>
                     @endif
+                    @if($warehouseTransfer->status === 'cancelled')
+                        <div><dt>{{ trans('general.warehouse_transfer_cancelled_by') }}</dt><dd>{{ $personName($warehouseTransfer->canceller) }}</dd></div>
+                        <div><dt>{{ trans('general.warehouse_transfer_cancelled_at') }}</dt><dd><bdi dir="ltr">{{ $warehouseTransfer->cancelled_at?->format('Y-m-d H:i') ?? trans('general.na') }}</bdi></dd></div>
+                    @endif
                 </dl>
             </x-box>
             <x-box header="{{ trans('general.warehouse_transfer_note') }}">
                 <p class="transfer-note">{{ $warehouseTransfer->note ?: trans('general.inventory_not_set') }}</p>
+                @if($warehouseTransfer->cancellation_note)
+                    <hr><h4>{{ trans('general.warehouse_transfer_cancellation_note') }}</h4>
+                    <p class="transfer-note">{{ $warehouseTransfer->cancellation_note }}</p>
+                @endif
                 @if($warehouseTransfer->review_note)
                     <hr><h4>{{ trans('general.warehouse_transfer_review_note') }}</h4>
                     <p class="transfer-note">{{ $warehouseTransfer->review_note }}</p>
@@ -116,6 +124,9 @@
                     @if($warehouseTransfer->status === 'approved')
                         <strong>{{ $personName($warehouseTransfer->approver) }}</strong>
                         <time class="text-muted"><bdi dir="ltr">{{ $warehouseTransfer->approved_at?->format('Y-m-d H:i') }}</bdi></time>
+                    @elseif($warehouseTransfer->status === 'cancelled')
+                        <strong>{{ $personName($warehouseTransfer->canceller) }}</strong>
+                        <time class="text-muted"><bdi dir="ltr">{{ $warehouseTransfer->cancelled_at?->format('Y-m-d H:i') }}</bdi></time>
                     @elseif($warehouseTransfer->status === 'rejected')
                         <strong>{{ $personName($warehouseTransfer->rejecter) }}</strong>
                         <time class="text-muted"><bdi dir="ltr">{{ $warehouseTransfer->rejected_at?->format('Y-m-d H:i') }}</bdi></time>
@@ -200,14 +211,31 @@
         </section>
     @endforeach
     @if($warehouseTransfer->status === 'pending')
-        @can('warehouse_transfers.approve', $warehouseTransfer)
+        @can('warehouse_transfers.cancel', $warehouseTransfer)
+            <x-box header="{{ trans('general.warehouse_transfer_cancel') }}">
+                <p class="text-muted">{{ trans('general.warehouse_transfer_cancel_help') }}</p>
+                <form method="POST" action="{{ route('warehouse-transfers.cancel', $warehouseTransfer) }}">
+                    @csrf
+                    <div class="form-group">
+                        <label for="cancellation_note">{{ trans('general.warehouse_transfer_cancellation_note') }}</label>
+                        <textarea class="form-control" name="cancellation_note" id="cancellation_note" rows="2" maxlength="1000" required>{{ old('cancellation_note') }}</textarea>
+                        @error('cancellation_note')<span class="text-danger">{{ $message }}</span>@enderror
+                    </div>
+                    <button type="submit" class="btn btn-warning"><i class="fas fa-ban" aria-hidden="true"></i> {{ trans('general.warehouse_transfer_cancel') }}</button>
+                </form>
+            </x-box>
+        @endcan
+        @if(auth()->user()->can('warehouse_transfers.approve', $warehouseTransfer) || auth()->user()->can('warehouse_transfers.reject', $warehouseTransfer))
             <x-box header="{{ trans('general.warehouse_transfer_review') }}">
                 <p class="text-muted">{{ trans('general.warehouse_transfer_review_help') }}</p>
                 <div class="transfer-review-actions">
+                    @can('warehouse_transfers.approve', $warehouseTransfer)
                     <form method="POST" action="{{ route('warehouse-transfers.approve', $warehouseTransfer) }}">
                         @csrf
                         <button class="btn btn-success" type="submit"><i class="fas fa-check" aria-hidden="true"></i> {{ trans('general.warehouse_transfer_approve') }}</button>
                     </form>
+                    @endcan
+                    @can('warehouse_transfers.reject', $warehouseTransfer)
                     <form method="POST" action="{{ route('warehouse-transfers.reject', $warehouseTransfer) }}" class="transfer-reject-form">
                         @csrf
                         <div class="form-group"><label for="review_note">{{ trans('general.warehouse_transfer_review_note') }}</label><textarea name="review_note" id="review_note" class="form-control" rows="2" maxlength="1000">{{ old('review_note') }}</textarea>
@@ -215,9 +243,10 @@
                         </div>
                         <button class="btn btn-danger" type="submit"><i class="fas fa-times" aria-hidden="true"></i> {{ trans('general.warehouse_transfer_reject') }}</button>
                     </form>
+                    @endcan
                 </div>
             </x-box>
-        @endcan
+        @endif
     @endif
 </x-container>
 @endsection

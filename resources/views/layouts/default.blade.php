@@ -38,6 +38,8 @@
     <link rel="stylesheet" href="{{ url(mix('css/dist/all.css')) }}">
 
     {{-- page level css --}}
+    @include('partials.navigation-styles')
+    @include('partials.workspace-styles')
     @stack('css')
 
 
@@ -50,139 +52,56 @@
         </style>
     @endif
 
-<!-- ====== UNRWA Customization: Sync Sidebar Color with Navbar ====== -->
-    <style id="unrwa-sidebar-style">
-        .main-sidebar, .left-side, .wrapper {
-            background-color: {{ $snipeSettings->header_color ?? '#5fa4cc' }} !important;
-        }
-        .sidebar-menu > li > a,
-        .sidebar-menu > li > a i,
-        .sidebar-menu > li > a span,
-        .sidebar-menu > li > a .pull-right,
-        .sidebar-menu .treeview-menu > li > a,
-        .sidebar-menu .treeview-menu > li > a i,
-        .sidebar-menu .treeview-menu > li > a span {
-            color: {{ $snipeSettings->nav_link_color ?? '#ffffff' }} !important;
-        }
-        .sidebar-menu > li.header {
-            color: {{ $snipeSettings->nav_link_color ?? '#ffffff' }} !important;
-            opacity: 0.7;
-        }
-        .sidebar-menu > li:hover > a,
-        .sidebar-menu > li.active > a,
-        .sidebar-menu > li.active > a > i,
-        .sidebar-menu > li:hover > a > i {
-            background-color: rgba(0,0,0,0.15) !important;
-            border-left-color: {{ $snipeSettings->nav_link_color ?? '#ffffff' }} !important;
-            color: {{ $snipeSettings->nav_link_color ?? '#ffffff' }} !important;
-        }
-        .sidebar-menu .treeview-menu {
-            background-color: rgba(0,0,0,0.1) !important;
-        }
-        .sidebar-menu .treeview-menu > li.active > a,
-        .sidebar-menu .treeview-menu > li > a:hover {
-            color: {{ $snipeSettings->nav_link_color ?? '#ffffff' }} !important;
-            background-color: rgba(0,0,0,0.15) !important;
-        }
-        .sidebar-menu .treeview-menu > li.active > a i,
-        .sidebar-menu .treeview-menu > li > a:hover i,
-        .sidebar-menu .treeview-menu > li.active > a span,
-        .sidebar-menu .treeview-menu > li > a:hover span {
-            color: {{ $snipeSettings->nav_link_color ?? '#ffffff' }} !important;
-        }
 
-        .sidebar-menu > li > a,
-        .sidebar-menu .treeview-menu > li > a {
-            transition: background-color 140ms ease, color 140ms ease;
-        }
-
-        .sidebar-menu .treeview > a .pull-right {
-            transition: transform 140ms ease;
-        }
-
-        .sidebar-menu .treeview.menu-open > a .pull-right {
-            transform: rotate(-90deg);
-        }
-
-        .sidebar-menu > li.active > a {
-            position: relative;
-            background-color: rgba(0, 0, 0, 0.24) !important;
-            box-shadow: inset 3px 0 0 {{ $snipeSettings->nav_link_color ?? '#ffffff' }};
-            font-weight: 600;
-        }
-
-        .sidebar-menu .treeview-menu > li > a {
-            min-height: 30px;
-            padding-top: 5px;
-            padding-bottom: 5px;
-            font-size: 12.5px;
-            line-height: 1.25;
-        }
-
-        .sidebar-menu .treeview-menu > li.active > a {
-            position: relative;
-            border-radius: 3px;
-            background-color: rgba(0, 0, 0, 0.22) !important;
-            font-weight: 600;
-        }
-
-        .sidebar-menu .treeview-menu > li.active > a::before {
-            position: absolute;
-            top: 6px;
-            bottom: 6px;
-            left: 0;
-            width: 3px;
-            border-radius: 2px;
-            background: {{ $snipeSettings->nav_link_color ?? '#ffffff' }};
-            content: '';
-        }
-
-        html[dir='rtl'] .sidebar-menu > li.active > a {
-            box-shadow: inset -3px 0 0 {{ $snipeSettings->nav_link_color ?? '#ffffff' }};
-        }
-
-        html[dir='rtl'] .sidebar-menu .treeview-menu > li.active > a::before {
-            right: 0;
-            left: auto;
-        }
-
-        .sidebar-menu a > i:not(.pull-right),
-        .sidebar-menu a > .fa-fw:not(.pull-right) {
-            width: 1.35em;
-            min-width: 1.35em;
-            margin-inline-end: 6px;
-            text-align: center;
-        }
-
-        .sidebar-menu .badge {
-            min-width: 22px;
-            padding: 3px 6px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 10px;
-            background: rgba(0, 0, 0, 0.22);
-            color: {{ $snipeSettings->nav_link_color ?? '#ffffff' }};
-            font-size: 10px;
-            font-weight: 600;
-            line-height: 1.2;
-            text-align: center;
-        }
-
-        .sidebar-menu .badge.sidebar-badge--attention {
-            border-color: rgba(255, 255, 255, 0.28);
-            background: #a84400;
-            color: #fff;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .sidebar-menu > li > a,
-            .sidebar-menu .treeview-menu > li > a,
-            .sidebar-menu .treeview > a .pull-right {
-                transition: none;
-            }
+    <style id="workflow-styles">
+        a.skip-main:not(:focus):not(:active) { left:auto; inset-inline-start:0; clip-path:inset(50%); }
+        .workflow-heading > .box-tools { position:static; }
+        .workflow-heading > .box-tools, .workflow-heading > .box-title { min-width:0; overflow-wrap:anywhere; }
+        .table-responsive:focus-visible { outline:2px solid var(--main-theme-color); }
+        #documentCenterTable td { vertical-align:middle; }
+        #documentCenterTable .btn-group { display:inline-flex; }
+        #documentCenterTable ul { min-width:160px; overflow-wrap:anywhere; }
+        .workflow-heading, .workflow-filters, .table-bulk-wrapper > form { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+        .box-header.workflow-heading { justify-content:space-between; }
+        .workflow-heading::before, .workflow-heading::after { display:none; }
+        .workflow-filters { align-items:flex-end; padding:12px; margin-block-end:14px; background:var(--ui-table-head-bg); border:1px solid var(--ui-border-color); border-radius:var(--ui-radius-sm); }
+        .workflow-filters .form-group { flex:1 1 145px; min-width:0; margin:0; }
+        .workflow-filters .form-group:first-child { flex:2 1 260px; }
+        .workflow-filters .form-control { width:100%; }
+        .cmdb-modal .modal-body { overflow-x:auto; }
+        .cmdb-modal .select2-container { max-width:100%; min-width:0; }
+        .cmdb-modal .select2-selection__choice { max-width:95%; white-space:normal; overflow-wrap:anywhere; }
+        .table-bulk-toolbar { padding-top:10px; width: min(100%, 440px); max-width:100%; }
+        .table-bulk-wrapper > form { flex-wrap:nowrap; gap:6px; }
+        .table-bulk-wrapper .select2-container, .table-bulk-wrapper select { flex:1 1 0; min-width:0; }
+        .table-bulk-wrapper .select2-selection__rendered { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .fixed-table-toolbar .bs-bars { max-width:100%; }
+        [data-theme="dark"] :is(.document-summary,.document-filter-bar,.document-action-bar,.cmdb-detail .cmdb-hero-main,.cmdb-detail .cmdb-empty,.request-card,.unrwa-request-page .item-row,.unrwa-request-page .unrwa-model-field) { background:var(--ui-table-head-bg); color:var(--color-fg); border-color:var(--ui-border-color); }
+        [data-theme="dark"] :is(.document-summary-item,.document-summary-item strong,.document-filter-bar label,.document-selection-status,.document-dropdown-action,.cmdb-detail .cmdb-fact dd,.unrwa-request-page .item-row-heading h4,.request-card-notes) { color:var(--color-fg); }
+        [data-theme="dark"] :is(.workflow-filters,.document-filter-bar,.fixed-table-toolbar) input.form-control { background-color:var(--ui-table-head-bg); color:var(--color-fg); border-color:var(--ui-border-color); color-scheme:dark; }
+        [data-theme="dark"] .document-dropdown-action:hover { background:var(--ui-table-head-bg); }
+        @media (max-width:767px) {
+            .workflow-cards, .workflow-cards > tbody, .workflow-cards > tbody > tr { display:block; width:100%; }
+            .workflow-cards > thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+            .workflow-cards > tbody > tr { margin-bottom:12px; border:1px solid var(--ui-border-color); border-radius:var(--ui-radius-sm); }
+            .table-responsive .workflow-cards > tbody > tr > td[data-label] { display:block; text-align:start !important; white-space:normal; overflow-wrap:anywhere; padding:9px 12px; }
+            .workflow-cards td[data-label]::before { content:attr(data-label); display:inline-block; vertical-align:middle; width:38%; padding-inline-end:8px; font-size:12px; font-weight:600; }
+            .workflow-cards td[data-label] .btn, .workflow-cards td[data-label] .label { max-width:100%; white-space:normal; }
+            .workflow-filters > .form-group { flex-basis:100%; }
+            .workflow-heading .btn, .workflow-filters > .btn { white-space:normal; }
+            .workflow-heading .box-title { overflow-wrap:anywhere; }
+            .fixed-table-toolbar .bs-bars, .table-bulk-toolbar, .fixed-table-toolbar .search { width:100%; }
+            .fixed-table-toolbar .columns { max-width:100%; display:flex; flex-wrap:wrap; }
+            .fixed-table-toolbar .columns > .btn-group { max-width:100%; display:flex; flex-wrap:wrap; }
+            .fixed-table-toolbar .columns .btn { padding-inline:9px; }
+            .fixed-table-pagination, .pagination { max-width:100%; overflow-x:auto; }
+            .cmdb-detail .cmdb-hero-main { flex-wrap:wrap; }
+            .cmdb-detail .cmdb-hero-actions { flex-basis:100%; }
+            .cmdb-detail .cmdb-related-item { flex-wrap:wrap; overflow-wrap:anywhere; }
+            .request-card-head, .request-card-actions { flex-wrap:wrap; }
+            .request-card { overflow-wrap:anywhere; }
         }
     </style>
-    <!-- ================================================================ -->
-
 
     <script nonce="{{ csrf_token() }}">
         window.snipeit = {
@@ -200,7 +119,7 @@
 
 </head>
 
-    <body class="sidebar-mini{{ (session('menu_state')!='open') ? ' sidebar-mini sidebar-collapse' : ''  }}">
+    <body class="sidebar-mini{{ (session('menu_state')!='open') ? ' sidebar-collapse' : '' }}">
 
         <a class="skip-main" href="#main">{{ trans('general.skip_to_main_content') }}</a>
         <div class="wrapper">
@@ -212,7 +131,7 @@
                 <!-- Header Navbar: style can be found in header.less -->
                 <nav class="navbar navbar-static-top" role="navigation">
                     <!-- Sidebar toggle button above the compact sidenav -->
-                    <a href="#" style="color: white" class="sidebar-toggle btn btn-white" data-toggle="push-menu"
+                    <a href="#" class="sidebar-toggle btn btn-white" aria-controls="main-navigation" data-toggle="push-menu"
                        role="button">
                         <span class="sr-only">{{ trans('general.toggle_navigation') }}</span>
                     </a>
@@ -244,148 +163,57 @@
                         </div>
                     </div>
 
-                    <!-- Navbar Right Menu -->
+                    @php
+                        $searchSources = auth()->check() ? \App\Http\Controllers\GlobalSearchController::availableSources() : [];
+                        $navItems = [
+                            'assets' => ['hardware', 'asset', \App\Models\Asset::class],
+                            'licenses' => ['licenses', 'license', \App\Models\License::class],
+                            'accessories' => ['accessories', 'accessory', \App\Models\Accessory::class],
+                            'consumables' => ['consumables', 'consumable', \App\Models\Consumable::class],
+                            'components' => ['components', 'component', \App\Models\Component::class],
+                            'users' => ['users', 'user', \App\Models\User::class],
+                        ];
+                    @endphp
+                    @include('partials.global-search')
+                    @if (array_intersect_key($navItems, $searchSources))
+                        <ul class="nav-shortcuts" aria-label="{{ trans('general.nav_shortcuts') }}">
+                            @foreach ($navItems as $navKey => [$navRoute])
+                                @if (isset($searchSources[$navKey]))
+                                    <li>
+                                        <a href="{{ route($navRoute.'.index') }}"
+                                           @if ($snipeSettings->shortcuts_enabled) accesskey="{{ $loop->iteration }}" @endif
+                                           @if (request()->is($navRoute, $navRoute.'/*')) aria-current="page" @endif
+                                           aria-label="{{ trans('general.'.$navKey) }}" title="{{ trans('general.'.$navKey) }}"
+                                           data-tooltip="true" data-placement="bottom">
+                                            <x-icon :type="$navKey" />
+                                        </a>
+                                    </li>
+                                @endif
+                            @endforeach
+                        </ul>
+                    @endif
                     <div class="navbar-custom-menu">
                         <ul class="nav navbar-nav">
-                            <li aria-hidden="true">
-
-                                    <a href="#" class="sidebar-toggle-mobile visible-xs hidden-lg hidden-md" data-toggle="push-menu"
-                                   role="button">
-                                    <span class="sr-only">{{ trans('general.toggle_navigation') }}</span>
-                                    <x-icon type="nav-toggle" />
-                                </a>
-
-                            </li>
-
-                            @can('index', \App\Models\Asset::class)
-                                <li aria-hidden="true"{!! (request()->is('hardware*') ? ' class="active" aria-current="page"' : '') !!}>
-                                    <a href="{{ url('hardware') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=1" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.assets') }}">
-                                        <x-icon type="assets" class="fa-fw" />
-                                        <span class="sr-only">{{ trans('general.assets') }}</span>
-                                    </a>
-                                </li>
-                            @endcan
-                            @can('view', \App\Models\License::class)
-                                <li aria-hidden="true"{!! (request()->is('licenses*') ? ' class="active" aria-current="page"' : '') !!}>
-                                    <a href="{{ route('licenses.index') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=2" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.licenses') }}">
-                                        <x-icon type="licenses" class="fa-fw" />
-                                        <span class="sr-only">{{ trans('general.licenses') }}</span>
-                                    </a>
-                                </li>
-                            @endcan
-                            @can('index', \App\Models\Accessory::class)
-                                <li aria-hidden="true"{!! (request()->is('accessories*') ? ' class="active" aria-current="page"' : '') !!}>
-                                    <a href="{{ route('accessories.index') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=3" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.accessories') }}">
-                                        <x-icon type="accessories" class="fa-fw" />
-                                        <span class="sr-only">{{ trans('general.accessories') }}</span>
-                                    </a>
-                                </li>
-                            @endcan
-                            @can('index', \App\Models\Consumable::class)
-                                <li aria-hidden="true"{!! (request()->is('consumables*') ? ' class="active" aria-current="page"' : '') !!}>
-                                    <a href="{{ url('consumables') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=4" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.consumables') }}">
-                                        <x-icon type="consumables" class="fa-fw" />
-                                        <span class="sr-only">{{ trans('general.consumables') }}</span>
-                                    </a>
-                                </li>
-                            @endcan
-                            @can('view', \App\Models\Component::class)
-                                <li aria-hidden="true"{!! (request()->is('components*') ? ' class="active" aria-current="page"' : '') !!}>
-                                    <a href="{{ route('components.index') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=5" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.components') }}">
-                                        <x-icon type="components" class="fa-fw" />
-                                        <span class="sr-only">{{ trans('general.components') }}</span>
-                                    </a>
-                                </li>
-                            @endcan
-
-                            @can('index', \App\Models\User::class)
-                                <li aria-hidden="true"{!! (request()->is('users*') ? ' class="active" aria-current="page"' : '') !!}>
-                                    <a href="{{ route('users.index') }}" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=6" : ''}} tabindex="-1" data-tooltip="true" data-placement="bottom" data-title="{{ trans('general.users') }}">
-                                        <x-icon type="users" class="fa-fw" />
-                                        <span class="sr-only">{{ trans('general.users') }}</span>
-                                    </a>
-                                </li>
-                            @endcan
-
-                            @can('index', \App\Models\Asset::class)
-                                <li>
-                                    <form class="navbar-form navbar-left form-inline" role="search" action="{{ route('findbytag/hardware') }}" method="get">
-
-                                                <div class="input-group col-xs-12" style="border: 0 !important;">
-                                                    <label class="sr-only" for="tagSearch">
-                                                        {{ trans('general.lookup_by_tag') }}
-                                                    </label>
-                                                    <input type="text" class="form-control" id="tagSearch" name="assetTag" placeholder="{{ trans('general.lookup_by_tag') }}">
-                                                    <span class="input-group-btn">
-                                                        <button type="submit" id="topSearchButton" class="btn btn-sm btn-theme" style="padding: 7px 10px 7px 10px; "><x-icon type="search" class="fa-fw" /><div class="sr-only">{{ trans('general.search') }}</div></button>
-                                                    </span>
-                                                </div>
-
-                                        <input type="hidden" name="topsearch" value="true" id="search">
-
-                                    </form>
-                                </li>
-                            @endcan
-
                             @can('admin')
-                                <li class="dropdown user-menu" aria-hidden="true">
-                                    <a href="#" class="dropdown-toggle" data-toggle="dropdown" tabindex="-1" aria-haspopup="true" aria-expanded="false">
-                                        {{ trans('general.create') }}
-                                        <strong class="caret"></strong>
-                                    </a>
-                                    <ul class="dropdown-menu">
-                                        @can('create', \App\Models\Asset::class)
-                                            <li{!! (request()->is('hardware/create') ? ' class="active" aria-current="page"' : '') !!}>
-                                                <a href="{{ route('hardware.create') }}" tabindex="-1">
-                                                    <x-icon type="assets" class="fa-fw" />
-                                                    {{ trans('general.asset') }}
-                                                </a>
-                                            </li>
-                                        @endcan
-                                        @can('create', \App\Models\License::class)
-                                            <li{!! (request()->is('licenses/create') ? ' class="active" aria-current="page"' : '') !!}>
-                                                <a href="{{ route('licenses.create') }}" tabindex="-1">
-                                                    <x-icon type="licenses" class="fa-fw" />
-                                                    {{ trans('general.license') }}
-                                                </a>
-                                            </li>
-                                        @endcan
-                                        @can('create', \App\Models\Accessory::class)
-                                            <li {!! (request()->is('accessories/create') ? 'class="active"' : '') !!}>
-                                                <a href="{{ route('accessories.create') }}" tabindex="-1">
-                                                    <x-icon type="accessories" class="fa-fw" />
-                                                    {{ trans('general.accessory') }}
-                                                </a>
-                                            </li>
-                                        @endcan
-                                        @can('create', \App\Models\Consumable::class)
-                                            <li {!! (request()->is('consunmables/create') ? 'class="active"' : '') !!}>
-                                                <a href="{{ route('consumables.create') }}" tabindex="-1">
-                                                    <x-icon type="consumables" class="fa-fw" />
-                                                    {{ trans('general.consumable') }}
-                                                </a>
-                                            </li>
-                                        @endcan
-                                        @can('create', \App\Models\Component::class)
-                                            <li {!! (request()->is('components/create') ? 'class="active"' : '') !!}>
-                                                <a href="{{ route('components.create') }}" tabindex="-1">
-                                                    <x-icon type="components" class="fa-fw" />
-                                                    {{ trans('general.component') }}
-                                                </a>
-                                            </li>
-                                        @endcan
-                                        @can('create', \App\Models\User::class)
-                                            <li {!! (request()->is('users/create') ? 'class="active"' : '') !!}>
-                                                <a href="{{ route('users.create') }}" tabindex="-1">
-                                                    <x-icon type="users" class="fa-fw" />
-                                                    {{ trans('general.user') }}
-                                                </a>
-                                            </li>
-                                        @endcan
-
-
-                                    </ul>
-                                </li>
+                                @php($createItems = array_filter($navItems, fn (array $entry) => auth()->user()->can('create', $entry[2])))
+                                @if ($createItems)
+                                    <li class="dropdown nav-create">
+                                        <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                                           aria-label="{{ trans('general.create') }}" title="{{ trans('general.create') }}">
+                                            <x-icon type="plus" />
+                                        </a>
+                                        <ul class="dropdown-menu">
+                                            @foreach ($createItems as $navKey => [$navRoute, $navLabel])
+                                                <li @if (request()->routeIs($navRoute.'.create')) class="active" @endif>
+                                                    <a href="{{ route($navRoute.'.create') }}">
+                                                        <x-icon :type="$navKey" class="fa-fw" />
+                                                        {{ trans('general.'.$navLabel) }}
+                                                    </a>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </li>
+                                @endif
                             @endcan
 
                             @can('admin')
@@ -398,9 +226,16 @@
 
                             <!-- User Account: style can be found in dropdown.less -->
                             @auth
+                                <li>
+                                    <a href="{{ route('account.notifications') }}" title="{{ trans('portal.center') }}" aria-label="{{ trans('portal.center') }}{{ ($unread_count ?? 0) > 0 ? ' · '.trans('portal.unread').': '.$unread_count : '' }}">
+                                        <i class="far fa-bell" aria-hidden="true"></i>
+                                        <span class="sr-only">{{ trans('portal.center') }} · {{ trans('portal.unread') }}</span>
+                                        @if(($unread_count ?? 0) > 0)<span class="label label-danger">{{ $unread_count }}</span>@endif
+                                    </a>
+                                </li>
                                 <li class="dropdown user user-menu">
 
-                                    <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <a aria-label="{{ auth()->user()->display_name }}" href="#" class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                         @if (auth()->user()->present()->gravatar())
                                             <img src="{{ Auth::user()->present()->gravatar() }}" class="user-image"
                                                  alt="">
@@ -418,16 +253,12 @@
                                     <ul class="dropdown-menu">
 
                                         <!-- User assets -->
-                                        @can('self.profile')
                                         <li {!! (request()->is('account/view-assets') ? ' class="active" aria-current="page"' : '') !!}>
                                             <a href="{{ route('view-assets') }}">
                                                 <x-icon type="checkmark" class="fa-fw" />
                                                 {{ trans('general.viewassets') }}
                                             </a>
                                         </li>
-                                        @endcan
-
-
                                         @can('viewRequestable', \App\Models\Asset::class)
                                             <li {!! (request()->is('account/requested') ? ' class="active" aria-current="page"' : '') !!}>
                                                 <a href="{{ route('account.requested') }}">
@@ -477,7 +308,7 @@
                                                 </a>
                                             </li>
                                         @endcan
-                                        
+
                                         <li class="divider"></li>
                                         <li>
                                             <a href="{{ route('logout.get') }}"
@@ -499,7 +330,7 @@
 
                             @can('superadmin')
                                 <li>
-                                    <a href="{{ route('settings.index') }}">
+                                    <a href="{{ route('settings.index') }}" title="{{ trans('general.admin') }}" data-tooltip="true" data-placement="bottom">
                                         <x-icon type="admin-settings" />
                                         <span class="sr-only">{{ trans('general.admin') }}</span>
                                     </a>
@@ -513,20 +344,29 @@
             </header>
 
             <!-- Left side column. contains the logo and sidebar -->
-            <aside class="main-sidebar">
+            <aside class="main-sidebar" id="main-navigation">
                 <!-- sidebar: style can be found in sidebar.less -->
                 <section class="sidebar">
                     <!-- sidebar menu: : style can be found in sidebar.less -->
-                    <ul class="sidebar-menu" data-widget="tree" {{ \App\Helpers\Helper::determineLanguageDirection() == 'rtl' ? 'style="margin-right:12px' : '' }}>
-                        <li class="header">{{ trans('general.overview') }}</li>
+                    <ul class="sidebar-menu" data-widget="tree">
                         @can('admin')
-                            <li {!! (\request()->route()->getName()=='home' ? ' class="active" aria-current="page"' : '') !!} class="firstnav">
+                            <li class="header">{{ trans('general.overview') }}</li>
+                            <li class="firstnav {{ request()->routeIs('home') ? 'active' : '' }}" @if(request()->routeIs('home')) aria-current="page" @endif>
                                 <a href="{{ route('home') }}">
                                     <x-icon type="dashboard" class="fa-fw" />
                                     <span>{{ trans('general.dashboard') }}</span>
                                 </a>
                             </li>
                         @endcan
+                        <li class="{{ request()->routeIs('account.portal') ? 'active' : '' }}">
+                            <a href="{{ route('account.portal') }}"><i class="fas fa-id-card fa-fw" aria-hidden="true"></i> <span>{{ trans('portal.title') }}</span></a>
+                        </li>
+                        <li class="{{ request()->routeIs('account', 'view-assets') ? 'active' : '' }}">
+                            <a href="{{ route('view-assets') }}"><i class="fas fa-briefcase fa-fw" aria-hidden="true"></i> <span>{{ trans('portal.mine') }}</span></a>
+                        </li>
+                        <li class="{{ request()->routeIs('account.notifications') ? 'active' : '' }}">
+                            <a href="{{ route('account.notifications') }}"><i class="fas fa-inbox fa-fw" aria-hidden="true"></i> <span>{{ trans('portal.center') }}</span></a>
+                        </li>
                         <li class="header">{{ trans('general.inventory') }}</li>
                         @can('inventory_dashboard.view')
                             <li{!! (request()->routeIs('inventory.dashboard') ? ' class="active" aria-current="page"' : '') !!}>
@@ -635,19 +475,40 @@
 <li class="treeview {!! (Request::is('cmdb/*') ? ' active' : '') !!}">
     <a href="#">
         <i class="fas fa-network-wired fa-fw" aria-hidden="true"></i>
-        <span>CMDB (Configurations)</span>
+        <span>{{ trans('general.cmdb_nav') }}</span>
         <i class="fa fa-angle-left pull-right" aria-hidden="true"></i>
     </a>
     <ul class="treeview-menu">
+        <li @class(['active' => request()->routeIs('cmdb.dashboard')])>
+            <a href="{{ route('cmdb.dashboard') }}"><i class="fas fa-chart-pie fa-fw"></i> {{ trans('cmdb.dashboard') }}</a>
+        </li>
+        <li @class(['active' => request()->routeIs('cmdb.incidents', 'cmdb.objects.incidents')])>
+            <a href="{{ route('cmdb.incidents') }}"><i class="fas fa-triangle-exclamation fa-fw"></i> {{ trans('cmdb.incidents') }}</a>
+        </li>
+        @can('cmdb.map.view')
+        <li @class(['active' => request()->routeIs('cmdb.racks')])>
+            <a href="{{ route('cmdb.racks') }}"><i class="fas fa-server fa-fw"></i> {{ trans('cmdb.racks') }}</a>
+        </li>
+        <li @class(['active' => request()->routeIs('cmdb.map')])>
+            <a href="{{ route('cmdb.map') }}"><i class="fas fa-project-diagram fa-fw"></i> {{ trans('cmdb.map') }}</a>
+        </li>
+        @endcan
+        @can('admin')
+        <li @class(['active' => request()->routeIs('cmdb.relationships.*')])>
+            <a href="{{ route('cmdb.relationships.index') }}"><i class="fas fa-arrows-alt-h fa-fw"></i> {{ trans('cmdb.types') }}</a>
+        </li>
+        @endcan
         <li {!! (Request::is('cmdb/objects*') ? ' class="active" aria-current="page"' : '') !!}>
-            <a href="{{ route('cmdb.objects.index') }}"><i class="fas fa-server fa-fw" aria-hidden="true"></i> Configuration Items</a>
+            <a href="{{ route('cmdb.objects.index') }}"><i class="fas fa-server fa-fw" aria-hidden="true"></i> {{ trans('general.cmdb_items') }}</a>
         </li>
         <li {!! (Request::is('cmdb/types*') ? ' class="active" aria-current="page"' : '') !!}>
-            <a href="{{ route('cmdb.types.index') }}"><i class="fas fa-sitemap fa-fw" aria-hidden="true"></i> Object Types (Schemas)</a>
+            <a href="{{ route('cmdb.types.index') }}"><i class="fas fa-sitemap fa-fw" aria-hidden="true"></i> {{ trans('general.cmdb_types_nav') }}</a>
         </li>
+        @can('cmdb.reports')
         <li {!! (Request::is('cmdb/reports*') ? ' class="active" aria-current="page"' : '') !!}>
-            <a href="{{ route('cmdb.reports') }}"><i class="fas fa-file-excel fa-fw" aria-hidden="true"></i> {{ trans('general.cmdb_report') }}</a>
+            <a href="{{ route('cmdb.performance') }}"><i class="fas fa-chart-line fa-fw" aria-hidden="true"></i> {{ trans('general.cmdb_report') }}</a>
         </li>
+        @endcan
     </ul>
 </li>
 @endcan
@@ -778,7 +639,7 @@
                         <li class="header">{{ trans('general.people_and_requests') }}</li>
                         @can('view', \App\Models\User::class)
                                 <li class="treeview{{ (request()->is('users*') ? ' active' : '') }}" id="users-sidenav-option">
-                                    <a href="#" {{$snipeSettings->shortcuts_enabled == 1 ? "accesskey=6" : ''}}>
+                                    <a href="#">
                                         <x-icon type="users" class="fa-fw" />
                                         <span>{{ trans('general.people') }}</span>
                                         <x-icon type="angle-left" class="pull-right fa-fw"/>
@@ -824,6 +685,7 @@
                                     </ul>
                                 </li>
                         @endcan
+                        @canany(['unrwa_requests.submit', 'unrwa_requests.view', 'document_center.view'])
                         <li class="treeview{{ (Request::is('unrwa-requests*') || Request::is('document-center*') ? ' active' : '') }}">
                             <a href="#">
                                 <i class="fas fa-inbox fa-fw" aria-hidden="true"></i>
@@ -858,7 +720,15 @@
                             </ul>
                         </li>
 
-                        <li class="header">{{ trans('general.administration') }}</li>
+                        @endcanany
+                        @canany(['warehouse_stocktakes.view', 'warehouse_transfers.view'])
+                            <li class="header">{{ trans('general.nav_warehouse') }}</li>
+                        @endcanany
+                        @can('warehouse_stocktakes.view')
+                            <li{!! (request()->is('warehouse-stocktakes*') ? ' class="active" aria-current="page"' : '') !!}>
+                                <a href="{{ route('warehouse-stocktakes.index') }}"><i class="fas fa-clipboard-check fa-fw" aria-hidden="true"></i><span>{{ trans('stocktakes.title') }}</span></a>
+                            </li>
+                        @endcan
                         @can('warehouse_transfers.view')
                             <li{!! (request()->is('warehouse-transfers*') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('warehouse-transfers.index') }}">
@@ -870,6 +740,9 @@
                                 </a>
                             </li>
                         @endcan
+                        @canany(['import', 'backend.interact'])
+                            <li class="header">{{ trans('general.administration') }}</li>
+                        @endcanany
                         @can('import')
                             <li id="import-sidenav-option"{!! (request()->is('import*') ? ' class="active" aria-current="page"' : '') !!}>
                                 <a href="{{ route('imports.index') }}">
@@ -997,12 +870,14 @@
                                             {{ trans('general.list_all') }}
                                         </a>
                                     </li>
-                                    <li {!! (request()->is('reports/activity') ? ' class="active" aria-current="page"' : '') !!}>
-                                        <a href="{{ route('reports.activity') }}">
-                                            <i class="fa-solid fa-clock-rotate-left fa-fw" aria-hidden="true"></i>
-                                            {{ trans('general.activity_report') }}
-                                        </a>
-                                    </li>
+                                    @can('activity.view')
+                                        <li {!! (request()->is('reports/activity') ? ' class="active" aria-current="page"' : '') !!}>
+                                            <a href="{{ route('reports.activity') }}">
+                                                <i class="fa-solid fa-clock-rotate-left fa-fw" aria-hidden="true"></i>
+                                                {{ trans('general.activity_report') }}
+                                            </a>
+                                        </li>
+                                    @endcan
                                     <li {!! (request()->is('reports/custom') ? ' class="active" aria-current="page"' : '') !!}>
                                         <a href="{{ url('reports/custom') }}">
                                             <i class="fa-solid fa-sliders fa-fw" aria-hidden="true"></i>
@@ -1021,11 +896,13 @@
                                             {{ trans('general.custom_consumable_report') }}
                                         </a>
                                     </li>
-                                    <li {!! (request()->is('reports/audit') ? ' class="active" aria-current="page"' : '') !!}>
-                                        <a href="{{ route('reports.audit') }}">
-                                            <i class="fa-solid fa-clipboard-check fa-fw" aria-hidden="true"></i>
-                                            {{ trans('general.audit_report') }}</a>
-                                    </li>
+                                    @can('activity.view')
+                                        <li {!! (request()->is('reports/audit') ? ' class="active" aria-current="page"' : '') !!}>
+                                            <a href="{{ route('reports.audit') }}">
+                                                <i class="fa-solid fa-clipboard-check fa-fw" aria-hidden="true"></i>
+                                                {{ trans('general.audit_report') }}</a>
+                                        </li>
+                                    @endcan
                                     <li {!! (request()->is('reports/depreciation') ? ' class="active" aria-current="page"' : '') !!}>
                                         <a href="{{ url('reports/depreciation') }}">
                                             <i class="fa-solid fa-chart-pie fa-fw" aria-hidden="true"></i>
@@ -1066,7 +943,7 @@
                                     <x-icon type="requestable" class="fa-fw" />
                                     <span>{{ trans('general.requestable_items') }}</span>
                                 </a>
-                            </li> 
+                            </li>
                         @endcan -->
                     </ul>
                 </section>
@@ -1097,22 +974,15 @@
                     <div class="row">
                         <div class="col-md-12" style="margin-bottom: 0px;">
 
-                        <style>
-                            .breadcrumb-item {
-                                display: inline;
-                                list-style: none;
-                            }
-                        </style>
-
-                            <h1 class="pull-left pagetitle" style="font-size: 22px; margin-top: 5px;">
+                            <h1 class="pull-left pagetitle">
 
                                 @if (Breadcrumbs::has() && (Breadcrumbs::current()->count() > 1))
-                                    <ul style="padding-left: 0;">
+                                    <ul>
 
                                     @foreach (Breadcrumbs::current() as $crumbs)
                                         @if ($crumbs->url() && !$loop->last)
                                             <li class="breadcrumb-item">
-                                                <a href="{{ $crumbs->url() }}">
+                                                <a href="{{ $crumbs->url() }}" @if ($loop->first) aria-label="{{ $crumbs->title() }}" @endif>
                                                     @if ($loop->first)
                                                         <x-icon type="home" />
                                                     @else
@@ -1147,16 +1017,18 @@
                                                                'helpPosition' => (isset($helpPosition)) ? $helpPosition : 'left'
                                                            ])
                                 @endif
-                                <div class="pull-right">
-                                    @yield('header_right')
-                                </div>
+                                @hasSection('header_right')
+                                    <div class="page-actions">
+                                        @yield('header_right')
+                                    </div>
+                                @endif
 
                         </div>
                     </div>
                 </section>
 
 
-                <section class="content" id="main" tabindex="-1" style="padding-top: 0px;">
+                <section class="content workspace-content" id="main" tabindex="-1" style="padding-top: 0px;">
 
                     <!-- Notifications -->
                     <div class="row">
@@ -1484,52 +1356,28 @@
 
 
 
-            function checkInfoSidePanel() {
-                var side_panel_state = localStorage.getItem("side_panel_state");
-
-                // Open side info panel
-                if (side_panel_state == 'collapsed') {
-                    collapseInfoSidePanel();
-
-                // Collapse side info panel
-                } else {
-                    expandInfoSidePanel();
-                }
-
-            }
-
-            function toggleInfoSidePanel() {
-                var side_panel_state = localStorage.getItem("side_panel_state");
-
-                if (side_panel_state == 'expanded') {
-                    localStorage.setItem("side_panel_state", 'collapsed');
-                } else {
-                    localStorage.setItem("side_panel_state", 'expanded');
-                }
-
-                checkInfoSidePanel();
-            }
-
-            function collapseInfoSidePanel() {
-                $('.side-box').removeClass('expanded').hide();
-                $('.main-panel').removeClass('col-md-9').addClass('col-md-12');
-                $("#expand-info-panel-button").addClass('fa-square-caret-left').removeClass('fa-square-caret-right');
-            }
-
-            function expandInfoSidePanel() {
-                $('.side-box').fadeIn("fast").addClass('expanded');
-                $('.main-panel').removeClass('col-md-12').addClass('col-md-9');
-                $("#expand-info-panel-button").addClass('fa-square-caret-right').removeClass('fa-square-caret-left');
-            }
-
-
             $(document).ready(function () {
-                checkInfoSidePanel();
+                const panelButton = document.getElementById('expand-info-panel-button');
+                if (panelButton) {
+                    const sidePanel = document.querySelector('.workspace-content .side-box');
+                    const mainPanel = document.querySelector('.workspace-content .main-panel');
+                    function setPanelExpanded(expanded) {
+                        sidePanel.parentElement.hidden = !expanded;
+                        sidePanel.classList.toggle('expanded', expanded);
+                        mainPanel.classList.toggle('col-md-9', expanded);
+                        mainPanel.classList.toggle('col-md-12', !expanded);
+                        panelButton.setAttribute('aria-expanded', String(expanded));
+                    }
 
-                // Handle the info-panel
-                $("#expand-info-panel-button").click(function () {
-                    toggleInfoSidePanel();
-                });
+                    if (sidePanel && mainPanel) {
+                        setPanelExpanded(localStorage.getItem('side_panel_state') !== 'collapsed');
+                        panelButton.addEventListener('click', function () {
+                            const expanded = panelButton.getAttribute('aria-expanded') !== 'true';
+                            setPanelExpanded(expanded);
+                            localStorage.setItem('side_panel_state', expanded ? 'expanded' : 'collapsed');
+                        });
+                    }
+                }
 
 
 
@@ -1679,7 +1527,7 @@
 
         @if ((session()->get('topsearch')=='true') || (request()->is('/')))
             <script nonce="{{ csrf_token() }}">
-                $("#tagSearch").focus();
+                if (window.matchMedia('(pointer:fine)').matches) $('#tagSearch').trigger('focus');
             </script>
         @endif
 

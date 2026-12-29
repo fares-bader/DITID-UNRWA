@@ -1374,14 +1374,18 @@ class AssetsController extends Controller
         // this transaction commits, then sees the asset as no longer
         // available. Mirrors the pattern in ConsumablesController::store
         // (GHSA-x4g2-87xc-m5jm).
-        $wasCheckedOut = DB::transaction(function () use ($asset, $target, $checkout_at, $expected_checkin, $note, $asset_name): bool {
+        $original = $asset->getRawOriginal();
+        $attributes = $asset->getAttributes();
+        $wasCheckedOut = DB::transaction(function () use ($asset, $original, $attributes, $target, $checkout_at, $expected_checkin, $note, $asset_name): bool {
+            $asset->setRawAttributes($original, true);
+            $asset->setRawAttributes($attributes);
             $locked = Asset::whereKey($asset->id)->lockForUpdate()->first();
             if (! $locked || ! $locked->availableForCheckout()) {
                 return false;
             }
 
             return $asset->checkOut($target, auth()->user(), $checkout_at, $expected_checkin, $note, $asset_name, $asset->location_id);
-        });
+        }, 3);
 
         if ($wasCheckedOut) {
             return response()->json(Helper::formatStandardApiResponse('success', ['asset' => e($asset->asset_tag)], trans('admin/hardware/message.checkout.success')));
@@ -1922,7 +1926,7 @@ class AssetsController extends Controller
         switch ($request->input('sort')) {
             case 'model':
                 $assets->OrderModels($order);
-                               break;
+                break;
             case 'model_number':
                 $assets->OrderModelNumber($order);
                 break;

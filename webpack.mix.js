@@ -72,6 +72,8 @@ mix
  */
 mix
     .copy('./node_modules/chart.js/dist/Chart.min.js', 'public/js/dist')
+    .copy('./node_modules/@zxing/library/umd/index.min.js', 'public/js/dist/zxing.min.js')
+    .copy('./node_modules/@zxing/library/LICENSE', 'public/js/dist/zxing.min.js.LICENSE.txt')
 
 // Combine main SnipeIT JS files
 mix

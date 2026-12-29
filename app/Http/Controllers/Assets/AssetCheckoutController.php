@@ -8,11 +8,13 @@ use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AssetCheckoutRequest;
 use App\Http\Traits\CheckInOutTrait;
+use App\Models\Actionlog;
 use App\Models\Asset;
 use App\Models\CheckoutAcceptance;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -158,7 +160,11 @@ class AssetCheckoutController extends Controller
             // and then sees the asset as no longer available. Mirrors the
             // pattern in Api\AssetsController::checkout and
             // ConsumablesController::store (GHSA-x4g2-87xc-m5jm).
-            $checkedOut = DB::transaction(function () use ($asset, $target, $admin, $checkout_at, $expected_checkin, $request): bool {
+            $original = $asset->getRawOriginal();
+            $attributes = $asset->getAttributes();
+            $checkedOut = DB::transaction(function () use ($asset, $original, $attributes, $target, $admin, $checkout_at, $expected_checkin, $request): bool {
+                $asset->setRawAttributes($original, true);
+                $asset->setRawAttributes($attributes);
                 $locked = Asset::whereKey($asset->id)->lockForUpdate()->first();
                 if (! $locked || ! $locked->availableForCheckout()) {
                     return false;
@@ -172,7 +178,7 @@ class AssetCheckoutController extends Controller
                     $asset::withoutEvents(function () use ($asset) {
                         $asset->save();
                     });
-                    
+
                     // Update Actionlog so PDF gets correct destination
                     \App\Models\Actionlog::where('item_id', $asset->id)
                         ->where('item_type', \App\Models\Asset::class)
@@ -184,7 +190,7 @@ class AssetCheckoutController extends Controller
                 // =============================================================
 
                 return $success;
-            });
+            }, 3);
 
             if ($checkedOut) {
                 $log = \App\Models\Actionlog::where('item_id', $asset->id)
@@ -215,53 +221,41 @@ class AssetCheckoutController extends Controller
                         try {
                             $ccEmail = $request->input('cc_email');
                             $targetUser = ($target instanceof User) ? $target : null;
-                            
-                            $toEmail = ($targetUser && !empty($targetUser->email)) ? trim($targetUser->email) : null;
-                            $cleanCcEmail = !empty($ccEmail) ? trim($ccEmail) : null;
+
+                            $toEmail = ($targetUser && ! empty($targetUser->email)) ? trim($targetUser->email) : null;
+                            $cleanCcEmail = ! empty($ccEmail) ? trim($ccEmail) : null;
 
                             if ($toEmail || $cleanCcEmail) {
                                 $logForPdf = \App\Models\Actionlog::with(['item', 'target.department', 'location'])
                                     ->where('id', $log->id)
                                     ->first();
 
-                                $allLogsRaw = \App\Models\Actionlog::with(['item'])
-                                    ->where('target_id', $logForPdf->target_id)
-                                    ->where('target_type', $logForPdf->target_type)
-                                    ->where('action_type', 'checkout')
-                                    ->where('created_at', $logForPdf->created_at)
-                                    ->get();
-
-                                $allLogs = $allLogsRaw->map(function ($singleLog) {
-                                    if ($singleLog->item_type === \App\Models\Asset::class && $singleLog->item) {
-                                        $singleLog->item->load(['model', 'company']);
-                                    }
-                                    return $singleLog;
-                                });
+                                $allLogs = $this->loadNoteLines($logForPdf);
 
                                 $issuer = \App\Models\User::with('department')->find($logForPdf->created_by);
 
                                 $pdf = app('dompdf.wrapper')->loadView('custom.load-note', [
                                     'log' => $logForPdf,
                                     'allLogs' => $allLogs,
-                                    'issuer' => $issuer
+                                    'issuer' => $issuer,
                                 ]);
 
                                 \Illuminate\Support\Facades\Mail::send([], [], function ($message) use ($toEmail, $cleanCcEmail, $pdf, $logForPdf) {
-                                    $message->subject('UNRWA Load Note - ' . ($logForPdf->target->display_name ?? 'Dispatch'));
+                                    $message->subject('UNRWA Load Note - '.($logForPdf->target->display_name ?? 'Dispatch'));
 
-                                    if (!empty($toEmail)) {
+                                    if (! empty($toEmail)) {
                                         $message->to($toEmail);
-                                        if (!empty($cleanCcEmail) && strtolower($toEmail) !== strtolower($cleanCcEmail)) {
+                                        if (! empty($cleanCcEmail) && strtolower($toEmail) !== strtolower($cleanCcEmail)) {
                                             $message->cc($cleanCcEmail);
                                         }
-                                    } elseif (!empty($cleanCcEmail)) {
+                                    } elseif (! empty($cleanCcEmail)) {
                                         $message->to($cleanCcEmail);
                                     }
 
                                     $message->html('
                                         <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
                                             <h3 style="color: #0055A4;">UNRWA IT Asset Management</h3>
-                                            <p>Dear ' . ($logForPdf->target->display_name ?? 'Colleague') . ',</p>
+                                            <p>Dear '.($logForPdf->target->display_name ?? 'Colleague').',</p>
                                             <p>Please find attached the official <strong>Load Note</strong> for the recent hardware dispatch.</p>
                                             <p dir="rtl" style="text-align: right;">Please find attached the official <strong>Load Note</strong> for the recent hardware dispatch.</p>
                                             <hr style="border: 1px solid #eee;">
@@ -269,13 +263,13 @@ class AssetCheckoutController extends Controller
                                         </div>
                                     ');
 
-                                    $message->attachData($pdf->output(), 'UNRWA_Load_Note_' . date('Y_m_d') . '.pdf', [
+                                    $message->attachData($pdf->output(), 'UNRWA_Load_Note_'.date('Y_m_d').'.pdf', [
                                         'mime' => 'application/pdf',
                                     ]);
                                 });
                             }
                         } catch (\Exception $e) {
-                            \Illuminate\Support\Facades\Log::error('UNRWA Email Error: ' . $e->getMessage());
+                            \Illuminate\Support\Facades\Log::error('UNRWA Email Error: '.$e->getMessage());
                         }
                     }
                 }
@@ -303,14 +297,24 @@ class AssetCheckoutController extends Controller
                         'sign_in_place_resource_type' => 'Assets',
                     ]);
 
-                    return redirect()->route('account.accept.item', $acceptance->id)
-                        ->with('success', trans('admin/hardware/message.checkout.success'))
-                        ->with('load_note_url', route('hardware.loadnote', $log->id));
+                    $response = redirect()->route('account.accept.item', $acceptance->id)
+                        ->with('success', trans('admin/hardware/message.checkout.success'));
+
+                    if ($log) {
+                        $response->with('load_note_url', route('hardware.loadnote', $log->id));
+                    }
+
+                    return $response;
                 }
 
-                return Helper::getRedirectOption($request, $asset->id, 'Assets')
-                    ->with('success', trans('admin/hardware/message.checkout.success'))
-                    ->with('load_note_url', route('hardware.loadnote', $log->id));
+                $response = Helper::getRedirectOption($request, $asset->id, 'Assets')
+                    ->with('success', trans('admin/hardware/message.checkout.success'));
+
+                if ($log && $target instanceof User) {
+                    $response->with('load_note_url', route('hardware.loadnote', $log->id));
+                }
+
+                return $response;
             }
 
             // Redirect back to the checkout form with the specific
@@ -329,6 +333,14 @@ class AssetCheckoutController extends Controller
         }
     }
 
+    private function loadNoteLines(Actionlog $log): \Illuminate\Database\Eloquent\Collection
+    {
+        return Actionlog::query()->where('target_id', $log->target_id)->where('target_type', $log->target_type)
+            ->forLoadNotes([$log])
+            ->with(['item' => fn (MorphTo $item) => $item->morphWith([Asset::class => ['model.fieldset.fields', 'company', 'defaultLoc', 'location']])])
+            ->orderBy('id')->get();
+    }
+
     public function printLoadNote($logId)
     {
         $log = \App\Models\Actionlog::with(['item', 'target', 'location'])->findOrFail($logId);
@@ -340,31 +352,7 @@ class AssetCheckoutController extends Controller
             404
         );
 
-        $batchId = DB::table('unrwa_asset_request_assets')
-            ->where('checkout_action_log_id', $log->id)
-            ->value('batch_id');
-
-        $batchLogIds = $batchId
-            ? DB::table('unrwa_asset_request_assets')->where('batch_id', $batchId)->pluck('checkout_action_log_id')->filter()
-            : collect();
-
-        $allLogsRaw = \App\Models\Actionlog::with(['item'])
-            ->when($batchLogIds->isNotEmpty(), function ($query) use ($batchLogIds, $log) {
-                $query->whereIn('id', $batchLogIds)->orderBy('id');
-            }, function ($query) use ($log) {
-                $query->where('target_id', $log->target_id)
-                    ->where('target_type', $log->target_type)
-                    ->where('action_type', 'checkout')
-                    ->where('created_at', $log->created_at);
-            })
-            ->get();
-
-        $allLogs = $allLogsRaw->map(function ($singleLog) {
-            if ($singleLog->item_type === \App\Models\Asset::class && $singleLog->item) {
-                $singleLog->item->load(['model', 'company', 'defaultLoc']);
-            }
-            return $singleLog;
-        });
+        $allLogs = $this->loadNoteLines($log);
 
         $issuer = \App\Models\User::with('department')->find($log->created_by);
 
@@ -381,19 +369,7 @@ class AssetCheckoutController extends Controller
             ->orderBy('id', 'desc')
             ->firstOrFail();
 
-        $allLogsRaw = \App\Models\Actionlog::with(['item'])
-            ->where('target_id', $log->target_id)
-            ->where('target_type', $log->target_type)
-            ->where('action_type', 'checkout')
-            ->where('created_at', $log->created_at)
-            ->get();
-
-        $allLogs = $allLogsRaw->map(function ($singleLog) {
-            if ($singleLog->item_type === \App\Models\Asset::class && $singleLog->item) {
-                $singleLog->item->load(['model', 'company']);
-            }
-            return $singleLog;
-        });
+        $allLogs = $this->loadNoteLines($log);
 
         if ($log->item_type === \App\Models\Asset::class && $log->item) {
             $log->item->load(['model', 'company']);
@@ -404,26 +380,22 @@ class AssetCheckoutController extends Controller
         return view('custom.load-note', compact('log', 'allLogs', 'issuer'));
     }
 
-    public function printCheckinReceipt($logId)
+    public function printCheckinReceipt(string $logId): View
     {
-        $log = \App\Models\Actionlog::with(['item.model', 'item.location', 'target'])->findOrFail($logId);
         $this->authorize('checkin_receipts.print');
-        abort_unless(
-            $log->action_type === 'checkin from'
-                && $log->item_type === Asset::class
-                && $log->target_type === User::class,
-            404
-        );
-        
-        $allLogs = \App\Models\Actionlog::with(['item.model', 'item.location'])
+
+        $returns = Actionlog::query()->where('action_type', 'checkin from')->where('target_type', User::class);
+        $log = (clone $returns)->where('item_type', Asset::class)->with(['item.location', 'target'])->find($logId);
+        abort_if($log === null, 404);
+
+        $allLogs = $returns->with(['item' => fn (MorphTo $item) => $item->morphWith([Asset::class => ['model']])])
             ->where('target_id', $log->target_id)
-            ->where('target_type', $log->target_type)
-            ->where('action_type', 'checkin from')
             ->where('created_at', $log->created_at)
+            ->orderBy('id')
             ->get();
-            
-        $receiver = \App\Models\User::find($log->created_by);
-        
+
+        $receiver = $log->adminuser;
+
         return view('custom.checkin-receipt', compact('log', 'allLogs', 'receiver'));
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Traits\Acceptable;
 use App\Models\Traits\AdjustsQuantity;
 use App\Models\Traits\CompanyableTrait;
 use App\Models\Traits\HasOrders;
+use App\Models\Traits\HasTransferReservations;
 use App\Models\Traits\HasUploads;
 use App\Models\Traits\Loggable;
 use App\Models\Traits\Searchable;
@@ -31,6 +32,7 @@ class Consumable extends SnipeModel
     use AdjustsQuantity;
     use CompanyableTrait;
     use HasOrders;
+    use HasTransferReservations;
     use HasUploads;
     use Loggable, Presentable;
     use SoftDeletes;
@@ -364,7 +366,7 @@ class Consumable extends SnipeModel
      */
     public function currentlyInUseCount(): int
     {
-        return (int) $this->numCheckedOut();
+        return (int) $this->qty - (int) $this->numRemaining();
     }
 
     /**
@@ -378,9 +380,11 @@ class Consumable extends SnipeModel
      */
     public function numRemaining()
     {
-        $checkedout = $this->numCheckedOut();
+        $checkedout = $this->getConnection()->transactionLevel() > 0
+            ? $this->users()->lockForUpdate()->get(['users.id'])->count()
+            : $this->numCheckedOut();
         $total = $this->qty;
-        $remaining = $total - $checkedout;
+        $remaining = $total - $checkedout - $this->transferReservedQuantity();
 
         return $remaining;
     }

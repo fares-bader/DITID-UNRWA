@@ -1,5 +1,5 @@
 @extends('layouts/default')
-@section('title', 'Bulk Fulfill Requests for ' . $targetUser->display_name)
+@section('title', trans('general.delivery_for', ['name' => $targetUser->display_name]))
 
 @section('content')
 <div class="row">
@@ -16,51 +16,51 @@
             @endforeach
 
             <div class="box box-solid box-primary">
-                <div class="box-header with-border">
-                    <h3 class="box-title"><i class="fas fa-truck-loading"></i> Fulfilling Requests for: {{ $targetUser->display_name }}</h3>
+                <div class="box-header with-border workflow-heading">
+                    <h3 class="box-title"><i class="fas fa-truck-loading"></i> {{ trans('general.delivery_for', ['name' => $targetUser->display_name]) }}</h3>
                 </div>
             </div>
 
             @foreach($requests as $req)
             <div class="box box-default">
-                <div class="box-header with-border">
+                <div class="box-header with-border workflow-heading">
                     <h3 class="box-title text-info">
                         <strong>{{ $req->category->name }}</strong> 
                         @if($req->assetModel) ({{ $req->assetModel->name }}) @endif
                     </h3>
-                    <div class="box-tools pull-right">
-                        Remaining: <span class="badge bg-red" id="maxQty_{{ $req->id }}">{{ $req->remaining_quantity }}</span> |
-                        Selected: <strong id="selCount_{{ $req->id }}" class="text-success" aria-live="polite">0</strong>
+                    <div class="box-tools">
+                        {{ trans('general.unrwa_request_remaining_quantity') }}<span class="badge bg-red" id="maxQty_{{ $req->id }}">{{ $req->remaining_quantity }}</span> |
+                        {{ trans('general.request_selected') }}<strong id="selCount_{{ $req->id }}" class="text-success" aria-live="polite">0</strong>
                     </div>
                 </div>
                 
                 <div class="box-body">
-                    <div class="table-responsive" role="region" aria-label="Available assets for {{ $req->category->name }}" tabindex="0">
+                    <div class="table-responsive" role="region" aria-label="{{ trans('general.delivery_choose') }}{{ $req->category->name }}" tabindex="0">
                     <table class="table table-striped">
                         <thead>
                             <tr>
                                 <th style="width: 30px;"></th>
-                                <th>Asset Tag</th>
-                                <th>Model</th>
-                                <th>Serial</th>
-                                <th>Location</th>
+                                <th>{{ trans('general.asset_tag') }}</th>
+                                <th>{{ trans('general.delivery_model') }}</th>
+                                <th>{{ trans('general.serial') }}</th>
+                                <th>{{ trans('general.location') }}</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($req->availableAssets as $asset)
                                 <tr>
                                     <td>
-                                        <input type="checkbox" id="bulk-asset-{{ $asset->id }}" name="request_assets[{{ $req->id }}][]" value="{{ $asset->id }}" class="asset-checkbox req-group-{{ $req->id }}" data-req="{{ $req->id }}" style="transform: scale(1.4);">
-                                        <label class="sr-only" for="bulk-asset-{{ $asset->id }}">Select asset {{ $asset->asset_tag }}</label>
+                                        <input type="checkbox" id="bulk-asset-{{ $req->id }}-{{ $asset->id }}" name="request_assets[{{ $req->id }}][]" value="{{ $asset->id }}" class="asset-checkbox req-group-{{ $req->id }}" data-req="{{ $req->id }}" style="transform: scale(1.4);">
+                                        <label class="sr-only" for="bulk-asset-{{ $req->id }}-{{ $asset->id }}">{{ trans('general.select') }}{{ $asset->asset_tag }}</label>
                                     </td>
                                     <td style="font-weight:bold;">{{ $asset->asset_tag }}</td>
                                     <td>{{ $asset->model->name }}</td>
                                     <td>{{ $asset->serial ?: '-' }}</td>
-                                    <td>{{ $asset->location ? $asset->location->name : 'Default' }}</td>
+                                    <td>{{ $asset->location ? $asset->location->name : trans('general.delivery_default') }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted">No available assets match this request.</td>
+                                    <td colspan="5" class="text-center text-muted">{{ trans('general.delivery_none') }}</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -84,7 +84,7 @@
             <div class="box box-solid">
                 <div class="box-body text-right">
                     <button type="button" class="btn bg-maroon btn-lg" id="openModalBtn" disabled>
-                        <i class="fas fa-file-invoice"></i> Proceed to Dispatch Details
+                        <i class="fas fa-file-invoice"></i> {{ trans('general.delivery_continue') }}
                     </button>
                 </div>
             </div>
@@ -93,36 +93,36 @@
               <div class="modal-dialog" role="document">
                 <div class="modal-content">
                   <div class="modal-header bg-maroon" style="color: white;">
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color: white;"><span aria-hidden="true">&times;</span></button>
-                    <h4 class="modal-title"><i class="fas fa-file-invoice"></i> Dispatch Details (Unified Load Note)</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="{{ trans('general.close') }}" style="color: white;"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title"><i class="fas fa-file-invoice"></i> {{ trans('general.delivery_details') }}</h4>
                   </div>
                   <div class="modal-body">
                       <div class="form-group">
                           <label class="form-control" for="bulk_send_pdf_email" style="cursor: pointer; background-color: #f9f9f9; border-left: 3px solid #0055A4;">
                               <input type="checkbox" id="bulk_send_pdf_email" name="send_pdf_email" value="1" checked>
-                              <strong>Send unified load note by email</strong>
+                              <strong>{{ trans('general.delivery_send') }}</strong>
                           </label>
                       </div>
                       <div class="form-group">
-                          <label for="destination_location">Destination location <span class="text-danger">*</span></label>
-                      <select class="form-control js-data-ajax" data-endpoint="locations" data-company-id="{{ $targetUser->company_id }}" data-placeholder="Select a destination" name="destination_location" id="destination_location" required>
+                          <label for="destination_location">{{ trans('general.unrwa_request_delivery_location') }}<span class="text-danger">*</span></label>
+                      <select class="form-control js-data-ajax" data-endpoint="locations" data-company-id="{{ $targetUser->company_id }}" data-placeholder="{{ trans('general.select_location') }}" name="destination_location" id="destination_location" required>
                               @if($targetUser->location)
                                   <option value="{{ $targetUser->location_id }}" selected>{{ $targetUser->location->name }}</option>
                               @endif
                           </select>
-                          <p class="help-block">Choose the physical location where the assets will be placed.</p>
+                          <p class="help-block">{{ trans('general.delivery_location_help') }}</p>
                       </div>
                       <div class="form-group">
-                          <label for="bulk_driver_name">Driver's Name</label>
-                          <input type="text" class="form-control" id="bulk_driver_name" name="driver_name" placeholder="Optional">
+                          <label for="bulk_driver_name">{{ trans('general.delivery_driver') }}</label>
+                          <input type="text" class="form-control" id="bulk_driver_name" name="driver_name" placeholder="{{ trans('general.optional') }}">
                       </div>
                       <div class="form-group">
-                          <label for="bulk_vehicle_number">Wagon / Track No.</label>
-                          <input type="text" class="form-control" id="bulk_vehicle_number" name="vehicle_number" placeholder="Optional">
+                          <label for="bulk_vehicle_number">{{ trans('general.delivery_vehicle') }}</label>
+                          <input type="text" class="form-control" id="bulk_vehicle_number" name="vehicle_number" placeholder="{{ trans('general.optional') }}">
                       </div>
                       <div class="form-group">
-                          <label for="bulk_contract_po_number">SAP PO Number</label>
-                          <input type="text" class="form-control" id="bulk_contract_po_number" name="contract_po_number" placeholder="Optional">
+                          <label for="bulk_contract_po_number">{{ trans('general.delivery_po') }}</label>
+                          <input type="text" class="form-control" id="bulk_contract_po_number" name="contract_po_number" placeholder="{{ trans('general.optional') }}">
                       </div>
                       <div class="form-group">
                           <label for="bulk_agency_representative_user_id">{{ trans('general.agency_representative') }}</label>
@@ -130,15 +130,15 @@
                       </div>
                       <div class="form-group">
                           <label for="bulk_agency_representative_name">{{ trans('general.agency_representative_manual') }}</label>
-                          <input type="text" class="form-control" id="bulk_agency_representative_name" name="agency_representative_name" maxlength="191" placeholder="Optional">
+                          <input type="text" class="form-control" id="bulk_agency_representative_name" name="agency_representative_name" maxlength="191" placeholder="{{ trans('general.optional') }}">
                       </div>
                       <div class="form-group">
-                          <label for="bulk_note">Unified Notes</label>
-                          <textarea class="form-control" id="bulk_note" name="note" rows="2" placeholder="Fulfilled multiple requests..."></textarea>
+                          <label for="bulk_note">{{ trans('general.notes') }}</label>
+                          <textarea class="form-control" id="bulk_note" name="note" rows="2" placeholder="{{ trans('general.unrwa_request_notes') }}"></textarea>
                       </div>
                       <hr>
                       <div class="form-group">
-                          <label for="bulk_cc_email">CC Email (Manager/Security)</label>
+                          <label for="bulk_cc_email">{{ trans('general.delivery_cc') }}</label>
                           <div class="input-group">
                               <span class="input-group-addon"><i class="fas fa-envelope"></i></span>
                               <input class="form-control" type="email" id="bulk_cc_email" name="cc_email" placeholder="security@unrwa.org">
@@ -146,8 +146,8 @@
                       </div>
                   </div>
                   <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                    <button type="submit" id="confirmBulkFulfillBtn" class="btn btn-success"><i class="fas fa-check-double" aria-hidden="true"></i> Confirm & Fulfill</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">{{ trans('general.cancel') }}</button>
+                    <button type="submit" id="confirmBulkFulfillBtn" class="btn btn-success"><i class="fas fa-check-double" aria-hidden="true"></i> {{ trans('general.delivery_confirm') }}</button>
                   </div>
                 </div>
               </div>
@@ -170,7 +170,7 @@
             
             if (checkedCount > max) {
                 $(this).prop('checked', false);
-                $('#selection-limit-' + reqId).text('You cannot select more than the requested quantity for this item category.');
+                $('#selection-limit-' + reqId).text(@json(trans('general.delivery_limit')));
                 checkedCount = $('.req-group-' + reqId + ':checked').length;
             }
             
@@ -199,7 +199,7 @@
             if (!selected.length || !$('#destination_location').val()) {
                 event.preventDefault();
                 if (!selected.length) {
-                    $('[role="status"]').first().text('Select at least one asset to continue.');
+                    $('[role="status"]').first().text(@json(trans('general.delivery_min')));
                 } else {
                     $('#dispatchModal').modal('show');
                     $('#destination_location').focus();
@@ -224,7 +224,7 @@
                 $('<input>', { type: 'hidden', name: 'selected_assets[]', value: this.value }).appendTo('#selected-assets-container');
             });
             $('#confirmBulkFulfillBtn')
-                .html('<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Processing...')
+                .html('<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> ' + @json(trans('general.processing')))
                 .prop('disabled', true)
                 .attr('aria-busy', 'true');
         });

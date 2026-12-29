@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Traits\Acceptable;
 use App\Models\Traits\CompanyableChildTrait;
+use App\Models\Traits\HasTransferReservations;
 use App\Models\Traits\Loggable;
 use App\Models\Traits\Searchable;
 use App\Presenters\LicenseSeatPresenter;
@@ -13,18 +14,38 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LicenseSeat extends SnipeModel implements ICompanyableChild
 {
     use Acceptable;
     use CompanyableChildTrait;
     use HasFactory;
+    use HasTransferReservations;
     use Loggable;
     use Presentable;
     use Searchable;
     use SoftDeletes;
 
     protected $presenter = LicenseSeatPresenter::class;
+
+    public function save(array $options = []): bool
+    {
+        if (! $this->exists || (! $this->isDirty('assigned_to') && ! $this->isDirty('asset_id'))
+            || ($this->assigned_to === null && $this->asset_id === null)) {
+            return parent::save($options);
+        }
+
+        return DB::transaction(function () use ($options): bool {
+            $locked = static::withoutGlobalScopes()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            if ($locked->transferReservedQuantity() > 0) {
+                throw ValidationException::withMessages(['seat_id' => trans('general.warehouse_transfer_item_reserved')]);
+            }
+
+            return parent::save($options);
+        }, 3);
+    }
 
     protected $guarded = 'id';
 

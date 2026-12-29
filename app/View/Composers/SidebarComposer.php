@@ -32,10 +32,11 @@ class SidebarComposer
             $due_for_audit = Asset::DueForAudit($settings)->count();
             $overdue_for_audit = Asset::OverdueForAudit()->count();
 
+            $unread = auth()->user()?->unreadNotifications()->reorder()->selectRaw('type, count(*) as total')
+                ->groupBy('type')->pluck('total', 'type');
             $view->with([
-                'warehouse_transfer_alert_count' => auth()->check()
-                    ? auth()->user()->unreadNotifications()->where('type', \App\Notifications\WarehouseTransferRequested::class)->count()
-                    : 0,
+                'unread_count' => $unread?->sum() ?? 0,
+                'warehouse_transfer_alert_count' => $unread[\App\Notifications\WarehouseTransferRequested::class] ?? 0,
                 'total_assets' => Asset::AssetsForShow()->count(),
                 'total_rtd_sidebar' => Asset::RTD()->count(),
                 'total_deployed_sidebar' => Asset::Deployed()->count(),

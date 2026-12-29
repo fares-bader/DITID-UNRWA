@@ -14,6 +14,16 @@
 
 {{-- Page content --}}
 @section('content')
+    @php($summaryUserCount = $department->users->count())
+    <x-record-summary :title="$department->name" icon="department">
+        <x-slot:subtitle>
+            {{ trans('general.departments') }}
+        </x-slot:subtitle>
+        @can('view', \App\Models\User::class)
+            <div><small>{{ trans('general.users') }}</small><strong>{{ number_format($summaryUserCount) }}</strong></div>
+        @endcan
+    </x-record-summary>
+
     <x-container columns="2">
         <x-page-column class="col-md-9 main-panel">
             <x-tabs>
@@ -27,7 +37,7 @@
                             tooltip="{{ trans('general.child_departments') }}"
                         />
                     @endif
-                    <x-tabs.user-tab count="{{ $department->users->count() }}"/>
+                    <x-tabs.user-tab count="{{ $summaryUserCount }}"/>
                     <x-tabs.files-tab :item="$department" count="{{ $department->uploads()->count() }}"/>
                     <x-tabs.upload-tab :item="$department"/>
                 </x-slot:tabnav>

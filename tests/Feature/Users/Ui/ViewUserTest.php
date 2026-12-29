@@ -25,7 +25,20 @@ class ViewUserTest extends TestCase
         $this->actingAs($actor)
             ->get(route('users.show', User::factory()->create()))
             ->assertOk()
-            ->assertStatus(200);
+            ->assertDontSee('data-record-tab="assets"', false)
+            ->assertDontSee('data-record-tab="licenses"', false);
+    }
+
+    public function test_employee_summary_links_to_permitted_assignments(): void
+    {
+        $employee = User::factory()->create();
+        Asset::factory()->assignedToUser($employee)->create();
+
+        $this->actingAs(User::factory()->viewUsers()->viewAssets()->create())
+            ->get(route('users.show', $employee))
+            ->assertOk()
+            ->assertSeeInOrder(['data-record-tab="assets"', '<strong>1</strong>', 'href="#assets"'], false)
+            ->assertDontSee('data-record-tab="licenses"', false);
     }
 
     public function test_cannot_view_user_from_another_company()

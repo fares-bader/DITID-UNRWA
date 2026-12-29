@@ -37,6 +37,16 @@
 
 @push('js')
 
+@once
+    <template id="table-document-actions">
+        <x-button.icon icon="download" :label="trans('general.download')" href="#" class="btn-sm btn-theme" data-action="download" />
+        <x-button.icon icon="external-link" :label="trans('general.open_new_window')" href="#" target="_blank" rel="noopener" class="btn-sm btn-theme" data-action="preview" />
+        @can('load_notes.print')
+            <x-button.icon icon="print" :label="trans('general.note_print_original')" href="#" target="_blank" rel="noopener" class="btn-xs btn-info" data-action="print-note" />
+        @endcan
+    </template>
+@endonce
+
 <script src="{{ url(mix('js/dist/bootstrap-table.js')) }}"></script>
 <script src="{{ url(mix('js/dist/bootstrap-table-locale-all.min.js')) }}"></script>
 
@@ -804,6 +814,7 @@
                 buttonsClass: "tableButton tableButton btn-theme hidden-print",
                 buttonsOrder: [
                     'columns',
+                    'btnLayouts',
                     'btnAdd',
                     'btnShowDeleted',
                     'btnToggleCompleted',
@@ -1041,11 +1052,14 @@
 
                     // Add tooltips to the toolbar buttons too
                     toolbar_buttons.each(function (index, element) {
-                        tableButton = $(element);
-                        title = tableButton.attr('title');
-                        override_class = tableButton.attr('class');
+                        var tableButton = $(element);
+                        var title = tableButton.attr('title') || tableButton.attr('data-original-title');
+                        var override_class = tableButton.attr('class');
 
                         if (title) {
+                            if (!tableButton.attr('aria-label')) {
+                                tableButton.attr('aria-label', title);
+                            }
                             // Keep this commented out so that we don't interfere with the dropdown toggle for columns, etc
                             // tableButton.attr('data-toggle', 'tooltip');
                             tableButton.attr('data-tooltip', 'true');
@@ -2487,9 +2501,12 @@ if ((row.available_actions) && (row.available_actions.restore === true)) {
                 actions += '<button class="btn btn-sm btn-warning" data-tooltip="true" title="{{ trans('general.restore') }}"><x-icon type="restore" class="fa-fw" /><span class="sr-only">{{ trans('general.restore') }}</span></button>&nbsp;';
             }
 
-if (dest === 'hardware' && row.assigned_to) {
-                actions += '<a href="{{ config('app.url') }}/hardware/' + row.id + '/load-note/latest" class="btn btn-sm btn-info hidden-print" data-tooltip="true" title="Load Note" target="_blank"><i class="fas fa-print" aria-hidden="true"></i></a>&nbsp;';
-            }
+            @can('load_notes.print')
+                if (dest === 'hardware' && row.assigned_to) {
+                    const url = {{ Illuminate\Support\Js::from(route('hardware.loadnote.latest', '__ASSET__')) }};
+                    actions += tableDocumentLink('print-note', url.replace('__ASSET__', row.id));
+                }
+            @endcan
             // =======================================================================
 
             actions +='</nobr>';
@@ -2509,23 +2526,23 @@ if (dest === 'hardware' && row.assigned_to) {
 
             if (value.type === 'asset') {
                 item_destination = 'hardware';
-                item_icon = 'fas fa-barcode';
+                item_icon = '{{ Icon::icon('asset') }}';
             }
             else if (value.type === 'accessory') {
                 item_destination = 'accessories';
-                item_icon = 'far fa-keyboard';
+                item_icon = '{{ Icon::icon('accessory') }}';
             }
             else if (value.type === 'component') {
                 item_destination = 'components';
-                item_icon = 'far fa-hdd';
+                item_icon = '{{ Icon::icon('component') }}';
             }
             else if (value.type === 'consumable') {
                 item_destination = 'consumables';
-                item_icon = 'fas fa-tint';
+                item_icon = '{{ Icon::icon('consumable') }}';
             }
             else if (value.type === 'license') {
                 item_destination = 'licenses';
-                item_icon = 'far fa-save';
+                item_icon = '{{ Icon::icon('license') }}';
             }
             else if (value.type === 'user') {
                 item_destination = 'users';
@@ -3164,10 +3181,31 @@ if (dest === 'hardware' && row.assigned_to) {
     }
 
 
-    // This is users in the user accounts section for EULAs
+    function tableDocumentLink(action, href, disabledReason) {
+        const template = document.getElementById('table-document-actions');
+        const link = template.content.querySelector('[data-action="' + action + '"]')?.cloneNode(true);
+        if (!link) {
+            return '';
+        }
+        if (disabledReason) {
+            link.removeAttribute('href');
+            link.setAttribute('aria-disabled', 'true');
+            link.setAttribute('aria-label', link.title + ' · ' + disabledReason);
+            link.classList.add('disabled');
+            const wrapper = document.createElement('span');
+            wrapper.dataset.tooltip = 'true';
+            wrapper.title = disabledReason;
+            wrapper.append(link);
+            return wrapper.outerHTML;
+        }
+        link.href = href;
+        return link.outerHTML;
+    }
+
+    // This is used in the user accounts section for EULAs
     function downloadFormatter(value) {
         if (value) {
-            return '<a href="' + value + '" class="btn btn-sm btn-theme"><x-icon type="download" /></a>';
+            return tableDocumentLink('download', value);
         }
     }
 
@@ -3188,20 +3226,11 @@ if (dest === 'hardware' && row.assigned_to) {
                 return '';
             }
 
-            var download_button = '<a href="' + download_url + '" class="btn btn-sm btn-theme" data-tooltip="true" title="{{ trans('general.download') }}"><x-icon type="download" /></a>';
-            var download_button_disabled = '<span data-tooltip="true" title="{{ trans('general.file_does_not_exist') }}"><a class="btn btn-sm btn-theme disabled"><x-icon type="download" /></a></span>';
-            var inline_button = '<a href="'+ download_url +'?inline=true" class="btn btn-sm btn-theme" target="_blank" data-tooltip="true" title="{{ trans('general.open_new_window') }}"><x-icon type="external-link" /></a>';
-            var inline_button_disabled = '<span data-tooltip="true" title="{{ trans('general.file_not_inlineable') }}"><a class="btn btn-sm btn-theme disabled" target="_blank" data-tooltip="true" title="{{ trans('general.file_does_not_exist') }}"><x-icon type="external-link" /></a></span>';
-
-            if (exists_on_disk === true) {
-                if (inlinable === true) {
-                    return '<span style="white-space: nowrap;">' + download_button + ' ' + inline_button + '</span>';
-                } else {
-                    return '<span style="white-space: nowrap;">' + download_button + ' ' + inline_button_disabled + '</span>';
-                }
-            } else {
-                return '<span style="white-space: nowrap;">' + download_button_disabled + ' ' + inline_button_disabled + '</span>';
-            }
+            const missing = exists_on_disk === true ? null : @json(trans('general.file_does_not_exist'));
+            const previewError = missing || (inlinable === true ? null : @json(trans('general.file_not_inlineable')));
+            const download = tableDocumentLink('download', download_url, missing);
+            const preview = tableDocumentLink('preview', download_url + '?inline=true', previewError);
+            return '<span style="white-space: nowrap;">' + download + ' ' + preview + '</span>';
 
         }
     }
@@ -3292,8 +3321,8 @@ if (dest === 'hardware' && row.assigned_to) {
                 .replace('%NOTE%', (row.note) ? row.note : '')
                 .replace('%PANEL_CLASS%', (row.exists_on_disk === true) ? 'default' : 'danger')
                 .replace('%FILE_EMBED%', embed_code)
-                .replace('%DOWNLOAD_BUTTON%', (row.exists_on_disk === true) ? '<a href="'+ row.url +'" class="btn btn-sm btn-theme"><x-icon type="download" /></a> ' : '<span class="btn btn-sm btn-theme disabled" data-tooltip="true" title="{{ trans('general.file_upload_status.file_not_found') }}"><x-icon type="download" /></span>')
-                .replace('%NEW_WINDOW_BUTTON%', (row.exists_on_disk === true) ? '<a href="'+ row.url +'?inline=true" class="btn btn-sm btn-theme" target="_blank"><x-icon type="external-link" /></a> ' : '<span class="btn btn-sm btn-theme disabled" data-tooltip="true" title="{{ trans('general.file_upload_status.file_not_found') }}"><x-icon type="external-link"/></span>')
+                .replace('%DOWNLOAD_BUTTON%', tableDocumentLink('download', row.url, row.exists_on_disk !== true && @json(trans('general.file_upload_status.file_not_found'))))
+                .replace('%NEW_WINDOW_BUTTON%', tableDocumentLink('preview', row.url + '?inline=true', row.exists_on_disk !== true && @json(trans('general.file_upload_status.file_not_found'))))
                 .replace('%DELETE_BUTTON%', (row.available_actions.delete === true) ?
                     '<a href="'+delete_url+'" class="delete-asset btn btn-danger btn-sm" data-icon="fa-trash" data-toggle="modal" data-content="{{ trans('general.file_upload_status.confirm_delete') }} '+ row.filename +'?" data-title="{{ trans('general.delete') }}" onClick="return false;" data-target="#dataConfirmModal"><x-icon type="delete" /><span class="sr-only">{{ trans('general.delete') }}</span></a>' :
                     '<a class="btn btn-sm btn-danger disabled" data-tooltip="true" title="{{ trans('general.file_upload_status.file_not_found') }}"><x-icon type="delete" /><span class="sr-only">{{ trans('general.delete') }}</span></a>'

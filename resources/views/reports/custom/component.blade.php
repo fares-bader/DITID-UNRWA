@@ -14,17 +14,11 @@
 
 @section('header_right')
     @if (request()->routeIs('report-templates.edit'))
-        <a href="{{ route('report-templates.show', $template) }}" class="btn btn-primary pull-right">
-            {{ trans('general.back') }}
-        </a>
+        <x-button.icon icon="back" :label="trans('general.back')" :href="route('report-templates.show', $template)" class="btn-default" />
     @elseif (request()->routeIs('report-templates.show'))
-        <a href="{{ route('reports/custom') }}" class="btn btn-primary pull-right">
-            {{ trans('general.back') }}
-        </a>
+        <x-button.icon icon="back" :label="trans('general.back')" :href="route('reports/custom')" class="btn-default" />
     @else
-        <a href="{{ URL::previous() }}" class="btn btn-primary pull-right">
-            {{ trans('general.back') }}
-        </a>
+        <x-button.icon icon="back" :label="trans('general.back')" :href="URL::previous()" class="btn-default" />
     @endif
 @stop
 

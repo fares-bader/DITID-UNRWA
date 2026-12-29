@@ -40,9 +40,8 @@ class DashboardController extends Controller
     {
         // Show the page
         if (auth()->user()->hasAccess('admin')) {
-            $asset_stats = null;
-
             $counts['asset'] = Asset::count();
+            $counts['listed_assets'] = Asset::AssetsForShow()->count();
             $counts['accessory'] = Accessory::count();
             $counts['license'] = License::assetcount();
             $counts['consumable'] = Consumable::count();
@@ -60,6 +59,9 @@ class DashboardController extends Controller
                 ? Asset::DueOrOverdueForCheckin(Setting::getSettings())->count()
                 : null;
 
+            $counts['due_for_audit'] = Gate::allows('audit', Asset::class)
+                ? Asset::DueOrOverdueForAudit(Setting::getSettings())->count()
+                : null;
             $counts['pending_requests'] = $canManageRequests
                 ? UnrwaAssetRequest::where('status', 'Pending')->count()
                 : null;
@@ -78,17 +80,17 @@ class DashboardController extends Controller
                 Artisan::call('passport:install', ['--no-interaction' => true]);
             }
 
-            return view('dashboard')->with('asset_stats', $asset_stats)->with('counts', $counts)->with(compact(
-                'canCheckinAssets',
+            return view('dashboard', compact(
+                'counts',
+                'canViewAssets',
                 'canManageRequests',
                 'canViewDocumentCenter',
-                'canViewAssets',
+                'canCheckinAssets'
             ));
-        } else {
-            Session::reflash();
-
-            // Redirect to the profile page
-            return redirect()->intended('account/view-assets');
         }
+
+        Session::reflash();
+
+        return redirect()->intended(route('account.portal'));
     }
 }

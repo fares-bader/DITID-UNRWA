@@ -35,11 +35,9 @@
 
               <div class="col-md-1 col-sm-1 text-left">
                   @can('create', \App\Models\MaintenanceType::class)
-                      <a href="{{ route('modal.show', 'maintenance-type') }}"
-                         data-toggle="modal"
-                         data-target="#createModal"
-                         data-select="maintenance_type_id"
-                         class="btn btn-sm btn-theme">{{ trans('button.new') }}</a>
+                      <x-button.icon icon="plus" class="btn-sm btn-theme" :href="route('modal.show', 'maintenance-type')"
+                          :label="trans('button.var.create', ['item_type' => trans('admin/maintenances/form.asset_maintenance_type')])"
+                          data-toggle="modal" data-target="#createModal" data-select="maintenance_type_id" />
                   @endcan
               </div>
           </div>

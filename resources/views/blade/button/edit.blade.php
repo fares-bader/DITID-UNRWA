@@ -5,16 +5,12 @@
 ])
 
 @can('update', $item)
-<!-- start update button component -->
-@if ($item->deleted_at=='')
-    <a href="{{ ($item->deleted_at == '') ? $route: '#' }}" class="btn btn-sm btn-warning hidden-print{{ $wide == 'true' ? ' btn-block btn-social' : '' }}{{ ($item->deleted_at!='') ? ' disabled' : '' }}" data-tooltip="true" data-placement="top" title="{{ trans('general.update') }}" aria-label="{{ trans('general.update') }}">
-    <x-icon type="edit" class="fa-fw" />
-
-    @if ($wide=='true')
-        {{ trans('general.update') }}
+    @if ($item->deleted_at == '')
+        <x-button.icon icon="edit" :label="trans('general.update')" :href="$route" data-placement="top"
+            class="btn-sm btn-warning{{ $wide == 'true' ? ' btn-block btn-social' : '' }}">
+            @if ($wide == 'true')
+                {{ trans('general.update') }}
+            @endif
+        </x-button.icon>
     @endif
-
-</a>
-@endif
-<!-- end update button component -->
 @endcan

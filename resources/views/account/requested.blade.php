@@ -7,6 +7,7 @@
 
 {{-- Account page content --}}
 @section('content')
+    @include('partials.account-navigation')
 
     <div class="row">
         <div class="col-md-12">

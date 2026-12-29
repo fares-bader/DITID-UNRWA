@@ -12,6 +12,15 @@
 
 {{-- Page content --}}
 @section('content')
+    <x-record-summary :title="$maintenance->name" icon="maintenances">
+        <x-slot:subtitle>
+            {{ trans('general.maintenances') }}
+            <bdi>{{ $maintenance->asset?->asset_tag }}</bdi>
+        </x-slot:subtitle>
+        <div><small>{{ trans('general.start_date') }}</small><strong>{{ Helper::getFormattedDateObject($maintenance->start_date, 'date', false) }}</strong></div>
+        <div><small>{{ trans('admin/maintenances/form.completion_date') }}</small><strong>{{ Helper::getFormattedDateObject($maintenance->expected_completion_date, 'date', false) ?? '—' }}</strong></div>
+    </x-record-summary>
+
 
     <x-container columns="2">
         <x-page-column class="col-md-9 main-panel">

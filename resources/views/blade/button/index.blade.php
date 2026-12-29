@@ -5,7 +5,6 @@
 ])
 
 @can($permission, $item)
-    <a href="{{ $route  }}" {{ $attributes->merge(['class' => 'btn btn-sm hidden-print']) }} data-tooltip="true" data-placement="top" title="{{ trans('general.'.$permission) }}" aria-label="{{ trans('general.'.$permission) }}">
-        <x-icon type="{{ $permission }}" />
-    </a>
+    <x-button.icon :icon="$permission" :label="trans('general.'.$permission)" :href="$route"
+        data-placement="top" {{ $attributes->class(['btn-sm']) }} />
 @endcan

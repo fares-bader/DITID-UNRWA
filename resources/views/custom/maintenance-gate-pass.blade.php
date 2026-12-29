@@ -17,8 +17,9 @@
         .details-table th { background-color: #f9f9f9 !important; -webkit-print-color-adjust: exact; width: 25%; font-weight: normal; }
         .details-table td { font-weight: bold; }
     </style>
+    @include('partials.print-document-styles')
 </head>
-<body onload="window.print()">
+<body class="inventory-print" onload="window.print()">
     <!-- Header -->
     <table style="margin-bottom: 20px;">
         <tr>

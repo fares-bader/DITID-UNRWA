@@ -1,20 +1,23 @@
 @extends('layouts/default')
-@section('title', 'Create CMDB Configuration Item')
+@section('title', trans($object->exists ? 'cmdb.edit' : 'general.cmdb_new_object'))
 
 @section('content')
-<div class="row">
-    <div class="col-md-8 col-md-offset-2">
-        <div class="box box-primary">
-            <div class="box-header with-border">
-                <h3 class="box-title"><i class="fas fa-plus-circle"></i> Document New Configuration Item</h3>
-            </div>
-            
-            <form action="{{ route('cmdb.objects.store') }}" method="POST">
+<x-cmdb.workspace :title="trans($object->exists ? 'cmdb.edit' : 'general.cmdb_new_object')" icon="server">
+    <div class="cm-editor">
+        <div class="box">
+
+            <form action="{{ $object->exists ? route('cmdb.objects.update', $object) : route('cmdb.objects.store') }}" method="POST">
                 @csrf
+                @if($object->exists) @method('PUT') @endif
                 <div class="box-body">
+                    <h4 class="text-primary"><i class="fas fa-circle-info"></i> {{ trans('cmdb.identity') }}</h4>
+                    @if($source)
+                        <input type="hidden" name="asset_id" value="{{ $source->id }}">
+                        <x-cmdb.asset :asset="$source" />
+                    @endif
                     @if($errors->any())
                         <div class="alert alert-danger" role="alert" aria-live="assertive">
-                            <p>Please correct the following errors:</p>
+                            <p>{{ trans('cmdb.errors') }}</p>
                             <ul>
                                 @foreach($errors->all() as $error)
                                     <li>{{ $error }}</li>
@@ -24,21 +27,44 @@
                     @endif
                     <div class="row">
                         <div class="col-md-6 form-group">
-                            <label for="object-name">Item Name (Identifier) <span class="text-danger">*</span></label>
-                            <input id="object-name" type="text" class="form-control" name="name" placeholder="e.g. HQ Main Fiber Line" value="{{ old('name') }}" required>
+                            <label for="object-name">{{ trans('general.cmdb_report_item_name') }} <span class="text-danger">*</span></label>
+                            <input id="object-name" type="text" class="form-control" name="name" maxlength="191" value="{{ old('name', $object->name) }}" required>
                         </div>
-                        
+
                         <div class="col-md-6 form-group">
-                            <label for="type_id">Configuration Type <span class="text-danger">*</span></label>
+                            <label for="type_id">{{ trans('general.cmdb_report_type') }} <span class="text-danger">*</span></label>
                             <select class="form-control select2" name="type_id" id="type_id" required>
-                                <option value="">-- Select Type --</option>
+                                <option value="">{{ trans('cmdb.select_type') }}</option>
                                 @foreach($types as $type)
-                                    <option value="{{ $type->id }}" {{ old('type_id') == $type->id ? 'selected' : '' }}>{{ $type->name }}</option>
+                                    <option value="{{ $type->id }}" {{ old('type_id', $object->type_id) == $type->id ? 'selected' : '' }}>{{ $type->name }}</option>
                                 @endforeach
                             </select>
                         </div>
                     </div>
 
+                    <div class="row">
+                        @foreach(['operational_status' => array_keys(\App\Models\CmdbObject::STATUS_COLORS), 'criticality' => \App\Models\CmdbObject::CRITICALITIES] as $key => $options)
+                            @continue($key === 'operational_status' && !auth()->user()->can('cmdb.status'))
+                            <div class="col-sm-4 form-group">
+                                <label for="{{ $key }}">{{ trans('cmdb.'.$key) }}</label>
+                                <select id="{{ $key }}" name="{{ $key }}" class="form-control">
+                                    <option value="">{{ trans('cmdb.unknown') }}</option>
+                                    @foreach($options as $value)
+                                        <option value="{{ $value }}" @selected(old($key, $object->$key) === $value)>{{ trans('cmdb.'.$value) }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endforeach
+                        <div class="col-sm-4 form-group">
+                            <label for="responsible_id">{{ trans('cmdb.owner') }}</label>
+                            <select id="responsible_id" class="form-control select2" name="responsible_id">
+                                <option value="">{{ trans('cmdb.unknown') }}</option>
+                                @foreach($people as $person)
+                                    <option value="{{ $person->id }}" @selected(old('responsible_id', $object->responsible_id) == $person->id)>{{ $person->display_name }} ({{ $person->username }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
                     <div class="row">
                         <div class="col-md-12">
                             <hr>
@@ -48,47 +74,58 @@
                         @include('cmdb.partials.hierarchy-fields', [
                             'idPrefix' => 'object',
                             'namePrefix' => '',
-                            'selectedLocation' => old('location_id', ''),
-                            'selectedSublocation' => old('sublocation_id', ''),
-                            'selectedDepartment' => old('department_id', ''),
-                            'selectedSubdepartment' => old('subdepartment_id', ''),
+                            'selectedLocation' => old('location_id', $object->location_id),
+                            'selectedSublocation' => old('sublocation_id', $object->sublocation_id),
+                            'selectedDepartment' => old('department_id', $object->department_id),
+                            'selectedSubdepartment' => old('subdepartment_id', $object->subdepartment_id),
                         ])
                     </div>
 
                     <hr>
-                    <div id="dynamic-fields-wrapper" role="region" aria-label="Configuration fields" aria-live="polite" style="background: #fdfdfd; padding: 15px; border: 1px dashed #ccc; border-radius: 5px;">
-                        <p class="text-muted text-center" id="dynamic-placeholder"><i class="fas fa-magic"></i> Select a Configuration Type to load fields...</p>
+                    <h4 class="text-primary"><i class="fas fa-list"></i> {{ trans('cmdb.fields') }}</h4>
+                    <div id="dynamic-fields-wrapper" role="region" aria-label="{{ trans('general.cmdb_properties') }}" aria-live="polite">
+                        <p class="text-muted text-center" id="dynamic-placeholder"><i class="fas fa-magic"></i> {{ trans('cmdb.select_type') }}</p>
                     </div>
                     <hr>
 
+                    <div class="row">
+                        <div class="form-group col-sm-6">
+                            <label for="maintenance_on">{{ trans('cmdb.maintenance_on') }}</label>
+                            <input type="date" class="form-control" id="maintenance_on" name="maintenance_on" value="{{ old('maintenance_on', $object->maintenance_on) }}">
+                        </div>
+                        <div class="form-group col-sm-6">
+                            <label for="maintenance_every">{{ trans('cmdb.maintenance_every') }}</label>
+                            <input type="number" min="1" max="3650" class="form-control" id="maintenance_every" name="maintenance_every" value="{{ old('maintenance_every', $object->maintenance_every) }}">
+                        </div>
+                    </div>
                     <div class="form-group">
-                        <label for="object-notes">General Notes</label>
-                        <textarea id="object-notes" class="form-control" name="notes" rows="3" placeholder="Any additional documentation...">{{ old('notes') }}</textarea>
+                        <label for="object-notes">{{ trans('general.notes') }}</label>
+                        <textarea id="object-notes" class="form-control" name="notes" rows="3" maxlength="16000">{{ old('notes', $object->notes) }}</textarea>
                     </div>
                 </div>
-                
+
                 <div class="box-footer text-right">
-                    <a href="{{ route('cmdb.objects.index') }}" class="btn btn-default">Cancel</a>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Configuration</button>
+                    <a href="{{ route('cmdb.objects.index') }}" class="btn btn-default">{{ trans('general.cancel') }}</a>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> {{ trans('general.save') }}</button>
                 </div>
             </form>
         </div>
     </div>
-</div>
+</x-cmdb.workspace>
 @endsection
 
 @section('moar_scripts')
 <script nonce="{{ csrf_token() }}">
     $(document).ready(function() {
         var cmdbTypes = @json($types);
-        var previousValues = @json(old('dynamic_fields', []));
+        var previousValues = {{ Illuminate\Support\Js::from(old('dynamic_fields', $object->attributes ?? [])) }};
         var previousHierarchyValues = {
-            location_id: @json(old('location_id')),
-            sublocation_id: @json(old('sublocation_id')),
-            department_id: @json(old('department_id')),
-            subdepartment_id: @json(old('subdepartment_id'))
+            location_id: @json(old('location_id', $object->location_id)),
+            sublocation_id: @json(old('sublocation_id', $object->sublocation_id)),
+            department_id: @json(old('department_id', $object->department_id)),
+            subdepartment_id: @json(old('subdepartment_id', $object->subdepartment_id))
         };
-        var restoringSubmittedValues = @json(session()->hasOldInput('type_id'));
+        var restoringSubmittedValues = @json($object->exists || session()->hasOldInput('type_id'));
         var initialTypeChange = true;
 
         function syncHierarchyChild(parent, clearInvalidSelection) {
@@ -123,6 +160,9 @@
                 ['location_id', 'sublocation_id', 'default_location_id', 'default_sublocation_id', '#object-location', '#object-sublocation'],
                 ['department_id', 'subdepartment_id', 'default_department_id', 'default_subdepartment_id', '#object-department', '#object-subdepartment']
             ].forEach(function(fields) {
+                if (@json($source !== null) && fields[0] === 'location_id') {
+                    return;
+                }
                 var parentValue = usePreviousValues && restoringSubmittedValues
                     ? (previousHierarchyValues[fields[0]] || '')
                     : (selectedType[fields[2]] || '');
@@ -141,8 +181,8 @@
         $('#type_id').on('change', function() {
             var selectedId = $(this).val();
             var $wrapper = $('#dynamic-fields-wrapper');
-            var $placeholder = $('<p class="text-muted text-center">').text('Select a Configuration Type to load fields...');
-            
+            var $placeholder = $('<p class="text-muted text-center">').text(@json(trans('cmdb.select_type')));
+
             $wrapper.empty();
 
             if(!selectedId) {
@@ -155,7 +195,7 @@
                 applyTypeDefaults(selectedType, initialTypeChange);
             }
             initialTypeChange = false;
-            
+
             if(selectedType && selectedType.schema_definition && selectedType.schema_definition.length > 0) {
                 var $row = $('<div class="row">');
 
@@ -173,14 +213,14 @@
                         $input = $('<input>', { type: inputType, class: 'form-control', name: inputName, id: id });
                     }
 
-                    $input.val(previousValues[field.name] || '');
+                    $input.val(previousValues[field.name] ?? '');
                     $group.append($label, $input);
                     $row.append($group);
                 });
 
                 $wrapper.append($row);
             } else {
-                $wrapper.append($('<p class="text-warning text-center">').text('This type has no dynamic fields defined.'));
+                $wrapper.append($('<p class="text-warning text-center">').text(@json(trans('general.cmdb_no_values'))));
             }
         });
 

@@ -52,6 +52,9 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
         [Api\OrderItemsController::class, 'index']
     )->name('api.order-items.index');
 
+    Route::get('dashboard/locations', [Api\DashboardSummaryController::class, 'locations'])->name('api.dashboard.locations');
+    Route::get('dashboard/categories', [Api\DashboardSummaryController::class, 'categories'])->name('api.dashboard.categories');
+
     /**
      * Account routes
      */
@@ -103,6 +106,9 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
         )->name('api.personal-access-token.delete');
 
     }); // end account group
+
+    Route::get('cmdb/{type}/selectlist', [Api\CmdbSelectlistController::class, 'selectlist'])
+        ->whereIn('type', ['assets', 'objects'])->name('api.cmdb.selectlist');
 
     /**
      * Accessories routes
@@ -261,7 +267,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api', 'api-throttle:api']], fu
             'selectlist',
         ])->name('api.components.selectlist');
 
-        Route::get('{component}/history',[
+        Route::get('{component}/history', [
             Api\ComponentsController::class,
             'history',
         ]

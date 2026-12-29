@@ -11,7 +11,7 @@
          actual {{ $slot }} below materializes it a second time. Every count()
          / DB call inside a slot then fires twice. Render unconditionally;
          an empty slot renders empty content and the wrapper markup is fine. --}}
-    <ul class="nav nav-tabs hidden-print nav-tabs-dropdown" role="tablist">
+    <ul class="nav nav-tabs hidden-print" role="tablist">
         {{ $tabnav }}
     </ul>
 

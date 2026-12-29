@@ -7,9 +7,7 @@
 @stop
 
 @section('header_right')
-    <a href="{{ URL::previous() }}" class="btn btn-sm btn-theme pull-right">
-        {{ trans('general.back') }}
-    </a>
+    <x-button.icon icon="back" :label="trans('general.back')" :href="URL::previous()" class="btn-default" />
 @stop
 
 {{-- Page content --}}
@@ -22,6 +20,7 @@
         <x-form :route="route('hardware/bulksave')">
             <x-box>
 
+                <div class="workspace-count">{{ trans('general.workspace_selected') }} <strong>{{ count($assets) }}</strong></div>
                 <x-callout type="warning" icon="warning" live="assertive">
                     {{ trans_choice('admin/hardware/form.bulk_update_warn', count($assets), ['asset_count' => count($assets)]) }}
 

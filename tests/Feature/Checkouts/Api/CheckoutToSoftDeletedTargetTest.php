@@ -41,6 +41,7 @@ class CheckoutToSoftDeletedTargetTest extends TestCase
             ->postJson(route('api.asset.checkout', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $targetUser->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertStatusMessageIs('error');
 
@@ -155,6 +156,7 @@ class CheckoutToSoftDeletedTargetTest extends TestCase
         $this->actingAsForApi(User::factory()->superuser()->create())
             ->postJson(route('api.accessories.checkout', $accessory), [
                 'assigned_user' => $target->id,
+                'destination_location' => Location::factory()->create()->id,
                 'checkout_to_type' => 'user',
                 'checkout_qty' => 1,
             ])
@@ -180,6 +182,7 @@ class CheckoutToSoftDeletedTargetTest extends TestCase
             ->postJson(route('api.asset.checkout', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => $target->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertStatusMessageIs('success');
 

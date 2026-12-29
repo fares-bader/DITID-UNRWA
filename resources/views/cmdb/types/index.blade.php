@@ -1,81 +1,40 @@
 @extends('layouts/default')
-@section('title', 'CMDB Object Types')
-
+@section('title', trans('general.cmdb_types_nav'))
 @section('content')
-<div class="row">
-    <div class="col-md-12">
-        @if(session('success'))
-            <div class="alert alert-success"><i class="fas fa-check"></i> {{ session('success') }}</div>
-        @endif
-        
-        <div class="box box-default">
-            <div class="box-header with-border">
-                <h3 class="box-title"><i class="fas fa-sitemap"></i> CMDB Object Types</h3>
-                <div class="box-tools pull-right">
-                    <a href="{{ route('cmdb.types.create') }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Create New Type</a>
+<x-cmdb.workspace :title="trans('general.cmdb_types_nav')" icon="sitemap">
+    <x-slot:actions>
+        <a class="btn btn-default" href="{{ route('cmdb.objects.index') }}">{{ trans('general.cmdb_items') }}</a>
+        @can('cmdb.types')
+            <x-button.icon icon="create" :label="trans('cmdb.type_create')" :href="route('cmdb.types.create')" class="btn-primary" />
+        @endcan
+    </x-slot:actions>
+    <div class="cm-types">
+        @forelse($types as $type)
+            <article class="cm-panel">
+                <div class="cm-actions">
+                    <i class="cm-type-icon {{ $type->icon ?: 'fas fa-server' }}"></i>
+                    <a href="{{ route('cmdb.types.show', $type) }}"><strong>{{ $type->name }}</strong></a>
+                    @if($type->is_service)<span class="label label-info">{{ trans('cmdb.service') }}</span>@endif
                 </div>
-            </div>
-            <div class="box-body">
-                <div class="table-responsive" role="region" aria-label="Configuration types" tabindex="0">
-                <table class="table table-striped snipe-table" id="cmdbTypesTable">
-                    <thead>
-                        <tr>
-                            <th>Icon</th>
-                            <th>Type Name</th>
-                            <th>Description</th>
-                            <th>Fields Count</th>
-                            <th>Associated Objects</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-<tbody>
-                        @forelse($types as $type)
-                            <tr>
-                                <td><i class="{{ $type->icon }} fa-2x text-primary"></i></td>
-                                <td style="font-weight: bold; font-size: 15px;"><a href="{{ route('cmdb.types.show', $type->id) }}">{{ $type->name }} <i class="fas fa-external-link-alt text-muted" aria-hidden="true"></i></a></td>
-                                <td>{{ $type->description ?: 'N/A' }}</td>
-                                <td><span class="badge bg-green">{{ count($type->schema_definition ?? []) }} Fields</span></td>
-                                <td><span class="badge bg-blue">{{ $type->objects_count }} Objects</span></td>
-                                <td>
-                                    @can('cmdb.edit')
-                                        <a href="{{ route('cmdb.types.edit', $type->id) }}" class="btn btn-sm btn-info" title="Edit Schema"><i class="fas fa-edit"></i></a>
-                                    @else
-                                        <button class="btn btn-sm btn-info" disabled><i class="fas fa-edit"></i></button>
-                                    @endcan
-                                    
-                                    @can('cmdb.delete')
-                                        @if($type->objects_count == 0)
-                                            <form action="{{ route('cmdb.types.destroy', $type->id) }}" method="POST" style="display:inline-block;" onsubmit="return confirm('Are you sure you want to delete this CMDB Type?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger" title="Delete Schema"><i class="fas fa-trash"></i></button>
-                                            </form>
-                                        @else
-                                            <button class="btn btn-sm btn-danger" disabled title="Cannot delete: In use by objects"><i class="fas fa-trash"></i></button>
-                                        @endif
-                                    @else
-                                        <button class="btn btn-sm btn-danger" disabled><i class="fas fa-trash"></i></button>
-                                    @endcan
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="text-center text-muted">No configuration types have been created yet.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                @if($type->description)<p class="text-muted">{{ $type->description }}</p>@endif
+                <div class="cm-row">
+                    <div><a href="{{ route('cmdb.objects.index',['type'=>$type->id]) }}">{{ $type->objects_count }} {{ trans('cmdb.items') }}</a><br>
+                        <small>{{ count($type->schema_definition ?? []) }} {{ trans('cmdb.fields') }}</small></div>
+                    @can('cmdb.types')
+                        <div class="cm-actions">
+                            <x-button.icon icon="edit" :label="trans('cmdb.type_edit').' #'.$type->id" :href="route('cmdb.types.edit', $type)" class="btn-default btn-sm" />
+                            <form method="POST" action="{{ route('cmdb.types.destroy', $type) }}" class="cm-delete">
+                                @csrf @method('DELETE')
+                                <x-button.icon icon="delete" :label="trans('general.delete').' #'.$type->id" type="submit" class="btn-default btn-sm text-danger" :disabled="$type->objects_count > 0" />
+                            </form>
+                        </div>
+                    @endcan
                 </div>
-            </div>
-        </div>
+            </article>
+        @empty <div class="cm-empty">{{ trans('cmdb.no_types') }}</div> @endforelse
     </div>
-</div>
-@endsection
-
-@section('moar_scripts')
+</x-cmdb.workspace>
 <script nonce="{{ csrf_token() }}">
-    $(document).ready(function() {
-        $('#cmdbTypesTable').DataTable({"order": []});
-    });
+document.querySelectorAll('.cm-delete').forEach(form => form.onsubmit = () => confirm(@json(trans('cmdb.delete_type'))));
 </script>
 @endsection

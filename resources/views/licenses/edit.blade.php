@@ -22,6 +22,7 @@
                     <x-slot:header></x-slot:header>
                 @endif
 
+                <h3 class="workspace-section-title"><i class="fas fa-circle-info" aria-hidden="true"></i>{{ trans('general.information') }}</h3>
                 <x-input.company-select
                     :label="trans('general.company')"
                     name="company_id"
@@ -115,6 +116,7 @@
                     </div>
                 </div>
 
+                <h3 class="workspace-section-title"><i class="fas fa-receipt" aria-hidden="true"></i>{{ trans('general.workspace_purchase') }}</h3>
                 <x-input.supplier-select
                     :label="trans('general.supplier')"
                     name="supplier_id"

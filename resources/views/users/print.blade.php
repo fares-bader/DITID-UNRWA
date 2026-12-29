@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ Helper::determineLanguageDirection() }}">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     @if ((isset($users) && count($users) === 1))
@@ -23,39 +23,11 @@
         };
     </script>
 
-    <style>
-        body {
-            font-family: "Arial, Helvetica", sans-serif;
-            padding: 20px;
-        }
-        table.inventory {
-            width: 100%;
-            border: 1px solid #d3d3d3;
-        }
-
-        @page {
-            size: auto;
-        }
-        
-        .print-logo {
-            max-height: 40px;
-        }
-
-        h4 {
-            margin-top: 20px;
-            margin-bottom: 10px;
-        }
-
-        @media print {
-            .signature-boxes {
-                page-break-after: always;
-            }
-        }
-    </style>
+    @include('partials.print-document-styles')
 
 
 </head>
-<body>
+<body class="inventory-print">
 
 @php
     $count = 0;

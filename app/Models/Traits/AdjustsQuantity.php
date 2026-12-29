@@ -95,17 +95,17 @@ trait AdjustsQuantity
     public function adjustQuantity(int $delta, string $note, ?int $orderItemId = null, ?string $filename = null): void
     {
         $column = $this->getAdjustableQuantityColumn();
-        $current = (int) ($this->{$column} ?? 0);
-        $inUse = max(0, (int) $this->currentlyInUseCount());
-        $floor = $inUse;
 
-        if ($current + $delta < $floor) {
-            throw new DomainException(
-                "Adjustment would take on-hand quantity ({$current}) below the {$inUse} unit(s) currently in use (delta={$delta})"
-            );
-        }
-
-        DB::transaction(function () use ($delta, $column, $current, $note, $orderItemId, $filename) {
+        DB::transaction(function () use ($delta, $column, $note, $orderItemId, $filename) {
+            $locked = $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            $current = (int) $locked->{$column};
+            $inUse = max(0, (int) $locked->currentlyInUseCount());
+            if ($current + $delta < $inUse) {
+                throw new DomainException(
+                    "Adjustment would take on-hand quantity ({$current}) below the {$inUse} unit(s) currently in use or reserved (delta={$delta})"
+                );
+            }
+            $this->{$column} = $current;
             // Use the query builder directly (not $this->increment) so
             // the model's `updated` event doesn't fire. Firing it would
             // write a second "update" action_log entry (with log_meta of
@@ -150,6 +150,6 @@ trait AdjustsQuantity
             // passes the returned filename through.
             $log->filename = $filename;
             $log->logaction(ActionType::QuantityAdjust->value);
-        });
+        }, 3);
     }
 }

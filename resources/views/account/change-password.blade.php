@@ -7,10 +7,11 @@
 
 {{-- Account page content --}}
 @section('content')
+    @include('partials.account-navigation')
 
     <x-container class="col-md-6 col-md-offset-3">
         <x-form route="{{ route('account.password.update') }}">
-            <x-box>
+            <x-box :header="trans('general.changepassword')">
 
                 <x-form.row
                     :label="trans('general.current_password')"

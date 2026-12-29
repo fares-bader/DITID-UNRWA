@@ -19,6 +19,12 @@ class SaveUserRequest extends FormRequest
      */
     public function authorize()
     {
+        if ($this->hasAny(['cmdb_location_access_present', 'cmdb_location_ids'])) {
+            $target = $this->route('user');
+            if (! $this->user()?->can('cmdb.manage_locations', $target instanceof User ? $target : new User)) {
+                return false;
+            }
+        }
         if ($this->hasAny(['inventory_warehouse_access_present', 'inventory_warehouse_ids'])) {
             $target = $this->route('user');
 
@@ -47,6 +53,9 @@ class SaveUserRequest extends FormRequest
             'company_ids' => 'nullable|array',
             'company_ids.*' => 'integer|exists:companies,id',
             'location_id' => 'nullable|integer|exists:locations,id|fmcs_location',
+            'cmdb_location_access_present' => ['sometimes', 'accepted'],
+            'cmdb_location_ids' => ['nullable', 'array'],
+            'cmdb_location_ids.*' => ['integer', 'distinct', Rule::exists('locations', 'id')->whereNull('deleted_at'), 'fmcs_location'],
             'inventory_warehouse_access_present' => ['sometimes', 'accepted'],
             'inventory_warehouse_ids' => ['nullable', 'array'],
             'inventory_warehouse_ids.*' => ['integer', 'distinct', Rule::exists('locations', 'id')->where('is_warehouse', true)->whereNull('deleted_at')],

@@ -9,6 +9,7 @@ use App\Http\Traits\UniqueUndeletedTrait;
 use App\Models\Traits\Acceptable;
 use App\Models\Traits\CompanyableTrait;
 use App\Models\Traits\HasOrders;
+use App\Models\Traits\HasTransferReservations;
 use App\Models\Traits\HasUploads;
 use App\Models\Traits\Loggable;
 use App\Models\Traits\Requestable;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Watson\Validating\ValidatingTrait;
@@ -40,6 +42,7 @@ class Asset extends Depreciable
     use CompanyableTrait;
     use HasFactory;
     use HasOrders;
+    use HasTransferReservations;
     use HasUploads;
     use Loggable;
     use Presentable;
@@ -551,7 +554,7 @@ class Asset extends Depreciable
     {
 
         // This asset is not currently assigned to anyone and is not deleted...
-        if ((! $this->assigned_to) && (! $this->deleted_at)) {
+        if ((! $this->assigned_to) && (! $this->deleted_at) && $this->transferReservedQuantity() === 0) {
 
             // The asset status is not archived and is deployable
             if (($this->status) && ($this->status->archived == '0')
@@ -604,6 +607,23 @@ class Asset extends Depreciable
      */
     public function checkOut($target, $admin = null, $checkout_at = null, $expected_checkin = null, $note = null, $name = null, $location = null, bool $signInPlace = false)
     {
+        if ($this->getConnection()->transactionLevel() === 0) {
+            $original = $this->getRawOriginal();
+            $attributes = $this->getAttributes();
+
+            return DB::transaction(function () use ($original, $attributes, $target, $admin, $checkout_at, $expected_checkin, $note, $name, $location, $signInPlace): bool {
+                $this->setRawAttributes($original, true);
+                $this->setRawAttributes($attributes);
+
+                return (bool) $this->checkOut($target, $admin, $checkout_at, $expected_checkin, $note, $name, $location, $signInPlace);
+            }, 3);
+        }
+
+        $locked = static::withoutGlobalScopes()->whereKey($this->id)->lockForUpdate()->first();
+        if (! $locked || $locked->transferReservedQuantity() > 0) {
+            return false;
+        }
+
         if (! $target) {
             return false;
         }
@@ -2273,10 +2293,28 @@ class Asset extends Depreciable
         return ($this->assigned_to && ! $this->assigned_type)
             || ($this->assigned_to && $this->assigned_type && ! $this->assignedTo);
     }
+
     // ====== UNRWA Customization: CMDB Reverse Relationship ======
+    public function scopeForCmdb(Builder $query): void
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return;
+        }
+        if (! $user->can('index', self::class)) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+        $ids = app(\App\Policies\CmdbPolicy::class)->locationIds($user);
+        if ($ids !== null) {
+            $query->whereIn(\Illuminate\Support\Facades\DB::raw('COALESCE(NULLIF(assets.location_id, 0), assets.rtd_location_id)'), $ids);
+        }
+    }
+
     public function cmdbObjects()
     {
         return $this->belongsToMany(\App\Models\CmdbObject::class, 'asset_cmdb_object', 'asset_id', 'cmdb_object_id')
-                    ->withTimestamps();
+            ->withTimestamps();
     }
 }

@@ -56,12 +56,13 @@
     .inventory-dashboard .inventory-empty { padding:34px 15px; text-align:center; color:var(--inventory-muted); }
     .inventory-dashboard .inventory-empty i { display:block; margin-bottom:10px; font-size:26px; color:#91a2b1; }
     [data-theme="dark"] .inventory-dashboard .inventory-remaining-value { color:#7bd6a1; }
+    .inventory-dashboard .inventory-filter-actions { display:flex; gap:8px; }
+    @media (max-width: 991px) {
+        .inventory-dashboard .inventory-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
     @media (max-width: 767px) {
         .inventory-dashboard .inventory-hero { align-items:flex-start; padding:20px 16px; }
         .inventory-dashboard .inventory-hero h1 { font-size:21px; }
-        .inventory-dashboard .inventory-filter-grid { grid-template-columns:1fr 1fr; }
-        .inventory-dashboard .inventory-filter-grid .inventory-filter-actions { grid-column:1 / -1; display:flex; gap:8px; }
-        .inventory-dashboard .inventory-filter-grid .inventory-filter-actions .btn { flex:1; }
     }
     @media (prefers-reduced-motion: reduce) { .inventory-dashboard .inventory-card { transition:none; } }
 </style>
@@ -213,36 +214,33 @@
                     </select>
                 </div>
                 <div class="inventory-filter-actions">
-                    <button class="btn btn-primary" type="submit"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> {{ trans('general.search') }}</button>
-                    <a class="btn btn-default" href="{{ route('inventory.dashboard', ['type' => $type, 'group_by' => $groupBy, 'warehouse' => $selectedWarehouse]) }}">{{ trans('general.inventory_clear_filters') }}</a>
+                    <x-button.icon icon="search" :label="trans('general.search')" type="submit" class="btn-primary" />
+                    <x-button.icon icon="reset" :label="trans('general.inventory_clear_filters')" class="btn-default"
+                        :href="route('inventory.dashboard', ['type' => $type, 'group_by' => $groupBy, 'warehouse' => $selectedWarehouse])" />
                 </div>
             </form>
         </div>
     </section>
 
     <section class="box box-default" aria-labelledby="inventory-groups-title">
-        <div class="box-header with-border">
+        <div class="box-header with-border workflow-heading">
             <h2 class="box-title" id="inventory-groups-title"><i class="fas fa-layer-group" aria-hidden="true"></i> {{ trans('general.inventory_group_summary') }} &middot; {{ trans('general.inventory_'.$groupBy) }}</h2>
             @if($canViewAllInventory)
-            <div class="box-tools pull-right">
-                @if ($type === 'assets')
-                    @can('create', \App\Models\Asset::class)
-                        <a class="btn btn-primary btn-sm" href="{{ route('hardware.create') }}"><i class="fas fa-plus" aria-hidden="true"></i> {{ trans('general.create') }}</a>
+                <div class="box-tools">
+                    @if ($type === 'assets' && auth()->user()->can('create', \App\Models\Asset::class))
+                        <x-button.icon icon="create" :label="trans('admin/hardware/form.create')" :href="route('hardware.create')" class="btn-primary btn-sm" />
                     @else
-                        <a class="btn btn-primary btn-sm" href="{{ route('hardware.index') }}"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ trans('general.inventory_quick_access') }}</a>
-                    @endcan
-                @elseif ($type === 'cmdb')
-                    <a class="btn btn-primary btn-sm" href="{{ route('cmdb.objects.index') }}"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ trans('general.inventory_quick_access') }}</a>
-                @elseif ($type === 'licenses')
-                    <a class="btn btn-primary btn-sm" href="{{ route('licenses.index') }}"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ trans('general.inventory_quick_access') }}</a>
-                @elseif ($type === 'accessories')
-                    <a class="btn btn-primary btn-sm" href="{{ route('accessories.index') }}"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ trans('general.inventory_quick_access') }}</a>
-                @elseif ($type === 'consumables')
-                    <a class="btn btn-primary btn-sm" href="{{ route('consumables.index') }}"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ trans('general.inventory_quick_access') }}</a>
-                @else
-                    <a class="btn btn-primary btn-sm" href="{{ route('components.index') }}"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> {{ trans('general.inventory_quick_access') }}</a>
-                @endif
-            </div>
+                        @php
+                            $indexRoute = match ($type) {
+                                'assets' => 'hardware.index',
+                                'cmdb' => 'cmdb.objects.index',
+                                default => $type.'.index',
+                            };
+                        @endphp
+                        <x-button.icon icon="external-link" :href="route($indexRoute)" class="btn-primary btn-sm"
+                            :label="trans('general.inventory_quick_access').' · '.trans('general.inventory_type_'.$type)" />
+                    @endif
+                </div>
             @endif
         </div>
         <div class="box-body">

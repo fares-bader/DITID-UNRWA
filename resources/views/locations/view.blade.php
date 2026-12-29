@@ -16,6 +16,21 @@
 
 {{-- Page content --}}
 @section('content')
+    @php($summaryAssetCount = $location->assets()->AssetsForShow()->count())
+    @php($summaryUserCount = $location->users()->count())
+    <x-record-summary :title="$location->name" icon="location">
+        <x-slot:subtitle>
+            {{ trans('general.locations') }}
+            @if ($location->is_warehouse)<bdi>{{ trans('general.warehouse_location') }}</bdi>@endif
+        </x-slot:subtitle>
+        @can('view', \App\Models\Asset::class)
+            <div><small>{{ trans('general.assets') }}</small><strong>{{ number_format($summaryAssetCount) }}</strong></div>
+        @endcan
+        @can('view', \App\Models\User::class)
+            <div><small>{{ trans('general.users') }}</small><strong>{{ number_format($summaryUserCount) }}</strong></div>
+        @endcan
+    </x-record-summary>
+
     <x-container columns="2">
 
         @if ($location->deleted_at!='')
@@ -38,13 +53,13 @@
                           name="users"
                           icon="fa-solid fa-house-user fa-fw"
                           label="{{ trans('general.users') }}"
-                          count="{{ $location->users()->count() }}"
+                          count="{{ $summaryUserCount }}"
                           tooltip="{{ trans('general.users') }}"
                       />
                   @endcan
 
 
-                  <x-tabs.asset-tab count="{{ $location->assets()->AssetsForShow()->count() }}"/>
+                  <x-tabs.asset-tab count="{{ $summaryAssetCount }}"/>
 
                   @can('view', \App\Models\Asset::class)
 
@@ -52,7 +67,7 @@
                               name="assets"
                               icon="fa-solid fa-house-laptop fa-fw"
                               label="{{ trans('general.assets') }}"
-                              count="{{ $location->assets()->AssetsForShow()->count() }}"
+                              count="{{ $summaryAssetCount }}"
                               tooltip="{{ trans('admin/locations/message.current_location') }}"
                       />
 

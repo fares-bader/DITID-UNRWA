@@ -7,12 +7,13 @@
 @stop
 
 @section('header_right')
-    <x-button.info-panel-toggle hide-on-xs/>
+    <x-button.info-panel-toggle/>
 @endsection
 
 {{-- Page content --}}
 @section('content')
 
+    <div class="record-page employee-record">
     <x-container columns="2">
 
         @if ($user->deleted_at!='')
@@ -23,15 +24,52 @@
             </div>
         @endif
 
+        @php
+            $userCosts = $user->getUserTotalCost();
+            $assignedCounts = [
+                'assets' => $user->assets()->AssetsForShow()->count(),
+                'licenses' => $user->licenses()->count(),
+                'accessories' => $user->accessories()->count(),
+                'consumables' => $user->consumables()->count(),
+            ];
+        @endphp
+        <div class="col-md-12">
+            <x-record-summary :title="$user->display_name" :initials="mb_strtoupper(mb_substr($user->first_name, 0, 1).mb_substr($user->last_name ?? '', 0, 1))">
+                <x-slot:subtitle>
+                    @if ($user->employee_num)
+                        <bdi>{{ $user->employee_num }}</bdi>
+                    @endif
+                    @if ($user->jobtitle)
+                        <span>{{ $user->jobtitle }}</span>
+                    @endif
+                    @if ($user->department)
+                        <span><x-icon type="department"/> {{ $user->department->name }}</span>
+                    @endif
+                    @if ($user->email)
+                        <span><x-icon type="email"/> <x-info-element.email>{{ $user->email }}</x-info-element.email></span>
+                    @endif
+                    <span class="label {{ $user->activated ? 'label-success' : 'label-default' }}">{{ trans($user->activated ? 'general.login_enabled' : 'general.login_disabled') }}</span>
+                </x-slot:subtitle>
+                @foreach (['assets' => \App\Models\Asset::class, 'licenses' => \App\Models\License::class, 'accessories' => \App\Models\Accessory::class, 'consumables' => \App\Models\Consumable::class] as $tab => $modelClass)
+                    @can('view', $modelClass)
+                        <button type="button" data-record-tab="{{ $tab }}">
+                            <small>{{ trans('general.'.$tab) }}</small>
+                            <x-icon :type="$tab"/><strong>{{ number_format($assignedCounts[$tab]) }}</strong>
+                        </button>
+                    @endcan
+                @endforeach
+            </x-record-summary>
+        </div>
+
         <x-page-column class="col-md-9 main-panel">
 
             <x-tabs>
                 <x-slot:tabnav>
                     <x-tabs.details-tab/>
-                    <x-tabs.asset-tab count="{{ $user->assets()->AssetsForShow()->count() }}"/>
-                    <x-tabs.license-tab count="{{ $user->licenses()->count() }}"/>
-                    <x-tabs.accessory-tab count="{{ $user->accessories()->count() }}"/>
-                    <x-tabs.consumable-tab count="{{ $user->consumables()->count() }}"/>
+                    <x-tabs.asset-tab count="{{ $assignedCounts['assets'] }}"/>
+                    <x-tabs.license-tab count="{{ $assignedCounts['licenses'] }}"/>
+                    <x-tabs.accessory-tab count="{{ $assignedCounts['accessories'] }}"/>
+                    <x-tabs.consumable-tab count="{{ $assignedCounts['consumables'] }}"/>
                     <x-tabs.maintenance-tab count="{{ $user->assignedMaintenances()->count() }}"/>
                     <x-tabs.files-tab :item="$user" count="{{ $user->uploads()->count() }}"/>
                     <x-tabs.eula-tab count="{{ $user->eulas()->count() }}"/>
@@ -39,9 +77,9 @@
                     <x-tabs.user-tab count="{{ $user->managesUsers()->count() }}" name="managed-users" icon_type="manager" :label="trans('admin/users/table.managed_users')"/>
                     <x-tabs.history-tab count="{{ $user->history->count() }}" :model="$user"/>
                     <x-tabs.upload-tab :item="$user"/>
-                    <x-tabs.loadnotes-tab count="{{ \App\Models\Actionlog::where('target_id', $user->id)->where('target_type', \App\Models\User::class)->where('action_type', 'checkout')->count() }}" />
+                    <x-tabs.nav-item name="loadnotes" icon="fas fa-file-invoice" :label="trans('general.load_notes')" count="{{ \App\Models\Actionlog::where('target_id', $user->id)->where('target_type', \App\Models\User::class)->where('action_type', 'checkout')->count() }}" />
                     
-                    <x-tabs.checkinreceipts-tab count="{{ \App\Models\Actionlog::where('target_id', $user->id)->where('target_type', \App\Models\User::class)->where('action_type', 'checkin from')->count() }}" />
+                    <x-tabs.nav-item name="checkinreceipts" icon="fas fa-file-signature" :label="trans('general.checkin_receipts')" count="{{ \App\Models\Actionlog::where('target_id', $user->id)->where('target_type', \App\Models\User::class)->where('action_type', 'checkin from')->count() }}" />
                 </x-slot:tabnav>
 
 
@@ -50,14 +88,10 @@
                     <!-- start details tab content -->
                     <x-tabs.pane name="details">
 
-                        <!-- this just adds a little top space -->
-                        <div class="clearfix visible-lg-block" style="padding: 6px;"></div>
-
-                        <!-- well column -->
-                        <x-page-column class="col-md-4">
+                        <div class="record-dates">
                             <x-well>
                                 <x-icon type="calendar" class="fa-fw"/>
-                                <strong>{{ trans('general.last_login') }}</strong>
+                                <strong>{{ trans('general.last_login') }}</strong><br>
                                 @if ($user->last_login != '')
                                     {{ Helper::getFormattedDateObject($user->last_login, 'datetime', false) }}
                                     <span class="text-muted">{{ Carbon::parse($user->last_login)->diffForHumans(['parts' => 2]) }}</span>
@@ -65,14 +99,9 @@
                                     {{ trans('general.na') }}
                                 @endif
                             </x-well>
-                        </x-page-column>
-                        <!--  ./ well column -->
-
-                        <!-- well column -->
-                        <x-page-column class="col-md-4">
                             <x-well>
                                 <x-icon type="start_date" class="fa-fw"/>
-                                <strong>{{ trans('general.start_date') }}</strong>
+                                <strong>{{ trans('general.start_date') }}</strong><br>
                                 @if ($user->start_date != '')
                                     {{ Helper::getFormattedDateObject($user->start_date, 'date', false) }}
                                     <span class="text-muted">{{ Carbon::parse($user->start_date)->diffForHumans(['parts' => 2]) }}</span>
@@ -80,14 +109,9 @@
                                     {{ trans('general.na') }}
                                 @endif
                             </x-well>
-                        </x-page-column>
-                        <!-- ./ well column -->
-
-                        <!-- well column -->
-                        <x-page-column class="col-md-4">
                             <x-well>
                                 <x-icon type="end_date" class="fa-fw {{ (($user->end_date!='' && $user->end_date < Carbon::now()) ? ' text-danger' : '') }}"/>
-                                <strong>{{ trans('general.end_date') }}</strong>
+                                <strong>{{ trans('general.end_date') }}</strong><br>
                                 @if ($user->end_date != '')
                                     {{ Helper::getFormattedDateObject($user->end_date, 'date', false) }}
                                     <span class="text-muted">{{ Carbon::parse($user->end_date)->diffForHumans(['parts' => 2]) }}</span>
@@ -95,12 +119,7 @@
                                     {{ trans('general.na') }}
                                 @endif
                             </x-well>
-
-                        </x-page-column>
-                        <!-- ./ well column -->
-
-                        <!-- set clearfix for responsive design -->
-                        <div class="clearfix"></div>
+                        </div>
 
                         <!-- definition list column -->
                         <x-page-column class="col-md-8 col-sm-12">
@@ -108,6 +127,8 @@
                             <!-- definition list content -->
                             <x-page-data>
 
+                                <dt class="record-heading" role="heading" aria-level="3">{{ trans('general.details') }}</dt>
+                                <dd class="record-spacer" aria-hidden="true"></dd>
                                 <x-data-row :label="trans('general.name')" copy_what="name">
                                     {{ $user->first_name }} {{ $user->last_name }}
                                 </x-data-row>
@@ -134,6 +155,8 @@
                                     {{ $user->jobtitle }}
                                 </x-data-row>
 
+                                <dt class="record-heading" role="heading" aria-level="3">{{ trans('general.permissions') }}</dt>
+                                <dd class="record-spacer" aria-hidden="true"></dd>
                                 <x-data-row :label="trans('general.groups')" copy_what="groups">
                                     @if ($user->groups->count() > 0)
                                         @foreach ($user->groups as $group)
@@ -196,25 +219,25 @@
                         <x-page-column class="col-md-4 col-sm-12">
 
 
-                            @if ($user->getUserTotalCost()->total_user_cost > 0)
+                            @if ($userCosts->total_user_cost > 0)
                                 <x-well class="well-sm">
 
                                     <div class="well-display">
 
                                         <x-data-row icon_type="asset" label="{{ trans('general.assets') }}" align="right">
-                                            {{ Helper::formatCurrencyOutput($user->getUserTotalCost()->asset_cost) }}
+                                            {{ Helper::formatCurrencyOutput($userCosts->asset_cost) }}
                                         </x-data-row>
 
                                         <x-data-row icon_type="licenses" label="{{ trans('general.licenses') }}" align="right">
-                                            {{ Helper::formatCurrencyOutput($user->getUserTotalCost()->license_cost)}}
+                                            {{ Helper::formatCurrencyOutput($userCosts->license_cost)}}
                                         </x-data-row>
 
                                         <x-data-row icon_type="accessories" label="{{ trans('general.accessories') }}" align="right">
-                                            {{ Helper::formatCurrencyOutput($user->getUserTotalCost()->accessory_cost)}}
+                                            {{ Helper::formatCurrencyOutput($userCosts->accessory_cost)}}
                                         </x-data-row>
 
                                         <x-data-row icon_type="consumables" label="{{ trans('general.consumables') }}" align="right">
-                                            {{ Helper::formatCurrencyOutput($user->getUserTotalCost()->consumable_cost) }}
+                                            {{ Helper::formatCurrencyOutput($userCosts->consumable_cost) }}
                                         </x-data-row>
 
                                         {{-- Sum across complete + active maintenances tied
@@ -223,11 +246,11 @@
                                              The current-active count lives on the tab badge
                                              above so we don't duplicate it here. --}}
                                         <x-data-row icon_type="maintenances" :label="trans('general.maintenance_cost')" align="right">
-                                            {{ Helper::formatCurrencyOutput($user->getUserTotalCost()->maintenance_cost) }}
+                                            {{ Helper::formatCurrencyOutput($userCosts->maintenance_cost) }}
                                         </x-data-row>
 
                                         <x-data-row icon_type="cost" label=" {{ trans('admin/users/table.total_assets_cost') }}" align="right">
-                                            {{ Helper::formatCurrencyOutput($user->getUserTotalCost()->total_user_cost) }}
+                                            {{ Helper::formatCurrencyOutput($userCosts->total_user_cost) }}
                                         </x-data-row>
 
                                     </div>
@@ -272,7 +295,7 @@
                                 @endif
 
                                 <x-icon type="api-key" class="fa-fw"/>
-                                {{ $user->tokens()->count() }} API Tokens
+                                {{ $user->tokens()->count() }} {{ trans('general.record_tokens') }}
                                 <br>
 
                                 @if($user->remote == '1')
@@ -328,7 +351,7 @@
 
                     </x-tabs.pane>
 
-                    <x-tabs.pane name="licenses" :count="$user->licenses()->count()">
+                    <x-tabs.pane name="licenses" :count="$assignedCounts['licenses']">
 
                         @can('checkin', \App\Models\License::class)
                         <x-slot:table_header>{{ trans('general.licenses') }}</x-slot:table_header>
@@ -415,11 +438,11 @@
 
                     </x-tabs.pane>
 
-                    <x-tabs.pane name="assets" :count="$user->assets()->AssetsForShow()->count()">
+                    <x-tabs.pane name="assets" :count="$assignedCounts['assets']">
                         <x-table.assets :route="route('api.assets.index',['assigned_to' => e($user->id), 'assigned_type' => 'App\Models\User'])"/>
                     </x-tabs.pane>
 
-                    <x-tabs.pane name="accessories" :count="$user->accessories()->count()">
+                    <x-tabs.pane name="accessories" :count="$assignedCounts['accessories']">
                         <x-slot:table_header>
                             {{ trans('general.accessories_assigned') }}
                         </x-slot:table_header>
@@ -470,7 +493,7 @@
 
                     </x-tabs.pane>
 
-                    <x-tabs.pane name="consumables" :count="$user->consumables()->count()">
+                    <x-tabs.pane name="consumables" :count="$assignedCounts['consumables']">
                         @can('view', \App\Models\Consumable::class)
                         <table
                             data-cookie-id-table="userConsumableTable"
@@ -610,13 +633,13 @@
                             <table class="table table-striped snipe-table">
                                 <thead>
                                     <tr>
-                                        <th>Document No.</th> 
-                                        <th>Date</th>
-                                        <th>No. of Items</th>
-                                        <th>Items</th>
-                                        <th>Driver</th>
-                                        <th>PO Number</th>
-                                        <th>Actions</th>
+                                        <th>{{ trans('general.record_reference') }}</th>
+                                        <th>{{ trans('general.date') }}</th>
+                                        <th>{{ trans('general.quantity') }}</th>
+                                        <th>{{ trans('general.record_items') }}</th>
+                                        <th>{{ trans('general.record_driver') }}</th>
+                                        <th>{{ trans('general.record_po') }}</th>
+                                        <th>{{ trans('general.actions') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -652,9 +675,9 @@
                                             <td style="vertical-align: middle; font-weight: bold; color: #5fa4cc;">
                                                 ISD/{{ date('y', strtotime($timestamp)) }}/{{ $firstLog->id }}<br>
                                                 @if($isTransfer)
-                                                    <span class="badge bg-orange" style="font-size: 11px; margin-top: 5px;">Transfer Note</span>
+                                                    <span class="badge bg-orange" style="font-size: 11px; margin-top: 5px;">{{ trans('general.note_transfer') }}</span>
                                                 @else
-                                                    <span class="badge bg-maroon" style="font-size: 11px; margin-top: 5px;">Load Note</span>
+                                                    <span class="badge bg-maroon" style="font-size: 11px; margin-top: 5px;">{{ trans('general.note_delivery') }}</span>
                                                 @endif
                                             </td>
                                             <td style="vertical-align: middle; font-weight: bold;">{{ $timestamp }}</td>
@@ -684,14 +707,14 @@
                                             </td>
                                             <td style="vertical-align: middle;">{{ $firstLog->contract_po_number ?? '-' }}</td>
                                             <td style="vertical-align: middle;">
-                                                <a href="{{ config('app.url') }}/hardware/load-note/{{ $firstLog->id }}" target="_blank" class="btn btn-sm btn-info" data-tooltip="true" title="Print Document">
-                                                    <i class="fas fa-print"></i> Print
-                                                </a>
+                                                @can('load_notes.print')
+                                                    <x-button.icon icon="print" :label="trans('general.note_print_original')" :href="route('hardware.loadnote', $firstLog->id)" target="_blank" rel="noopener" class="btn-sm btn-info" />
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="7" class="text-center text-muted" style="padding: 20px;">No Documents found</td>
+                                            <td colspan="7" class="text-center text-muted" style="padding: 20px;">{{ trans('general.no_results') }}</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -703,12 +726,12 @@
                             <table class="table table-striped snipe-table">
                                 <thead>
                                     <tr>
-                                        <th>Receipt No.</th>
-                                        <th>Date</th>
-                                        <th>No. of Items</th>
-                                        <th>Returned Items</th>
-                                        <th>Received By</th>
-                                        <th>Actions</th>
+                                        <th>{{ trans('general.record_receipt') }}</th>
+                                        <th>{{ trans('general.date') }}</th>
+                                        <th>{{ trans('general.quantity') }}</th>
+                                        <th>{{ trans('general.record_returned') }}</th>
+                                        <th>{{ trans('general.record_received_by') }}</th>
+                                        <th>{{ trans('general.actions') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -754,14 +777,14 @@
                                                 <strong>{{ $logs->first()->user->first_name ?? '' }} {{ $logs->first()->user->last_name ?? '' }}</strong>
                                             </td>
                                             <td style="vertical-align: middle;">
-                                                <a href="{{ config('app.url') }}/hardware/checkin-receipt/{{ $logs->first()->id }}" target="_blank" class="btn btn-sm btn-primary" data-tooltip="true" title="Print Return Receipt">
-                                                    <i class="fas fa-print"></i> Print
-                                                </a>
+                                                @can('checkin_receipts.print')
+                                                    <x-button.icon icon="print" :label="trans('general.note_print_return')" :href="route('hardware.checkin_receipt', $logs->first()->id)" target="_blank" rel="noopener" class="btn-sm btn-info" />
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="6" class="text-center text-muted" style="padding: 20px;">No Return Receipts found</td>
+                                            <td colspan="6" class="text-center text-muted" style="padding: 20px;">{{ trans('general.no_results') }}</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -780,18 +803,13 @@
                         <x-button.clone :item="$user" :route="route('users.clone.show', $user)"/>
                         <x-button.restore :item="$user" :route="route('users.restore.store',  $user)"/>
 
-
-                    @if($user->allAssignedCount() != '0')
-                        <a href="{{ route('users.print', $user->id) }}" class="btn btn-sm btn-theme hidden-print" target="_blank" rel="noopener" data-tooltip="true" data-title="{{ trans('admin/users/general.print_assigned') }}">
-                            <x-icon type="print" class="fa-fw"/>
-                        </a>
+                        @if($user->allAssignedCount() != '0')
+                            <x-button.icon icon="print" :label="trans('admin/users/general.print_assigned')" :href="route('users.print', $user->id)" target="_blank" rel="noopener" class="btn-sm btn-theme" />
                         @endif
 
                         @can('checkout', \App\Models\Asset::class)
-                            @if (($user->assets()->whereNull('deleted_at')->count() + $user->accessories()->count() + $user->licenses()->count()) > 0)
-                                <a href="{{ route('users.transfer.show', $user) }}" class="btn btn-sm btn-theme hidden-print" data-tooltip="true" data-title="{{ trans('admin/users/general.transfer.button_tooltip') }}">
-                                    <x-icon type="transfer" class="fa-fw"/>
-                                </a>
+                            @if (($user->assets()->whereNull('deleted_at')->count() + $assignedCounts['accessories'] + $assignedCounts['licenses']) > 0)
+                                <x-button.icon icon="transfer" :label="trans('admin/users/general.transfer.button_tooltip')" :href="route('users.transfer.show', $user)" class="btn-sm btn-theme" />
                             @endif
                         @endcan
 
@@ -799,9 +817,7 @@
                         @if(!empty($user->email) && ($user->allAssignedCount() != '0'))
                             <form class="form-inline" style="display: inline" action="{{ route('users.email',['userId'=> $user->id]) }}" method="POST">
                                 {{ csrf_field() }}
-                                <button class="btn btn-sm btn-theme hidden-print" rel="noopener" data-tooltip="true" data-title="{{ trans('admin/users/general.email_assigned') }}">
-                                    <x-icon type="email" class="fa-fw"/>
-                                </button>
+                                <x-button.icon icon="email" :label="trans('admin/users/general.email_assigned')" type="submit" class="btn-sm btn-theme" />
                             </form>
                         @endif
 
@@ -837,6 +853,7 @@
 
         </x-page-column>
     </x-container>
+    </div>
 
     @if (Auth::check() && Auth::user()->mayImpersonate($user))
         @include('users.impersonate-confirm-modal')

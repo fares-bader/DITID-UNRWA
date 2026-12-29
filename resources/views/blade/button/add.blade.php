@@ -6,12 +6,10 @@
 ])
 
 @can('create', $item)
-    <!-- start add button component -->
-    <a href="{{ $route }}" class="btn btn-sm btn-info hidden-print{{ $wide == 'true' ? ' btn-block btn-social' : '' }}" data-tooltip="true" data-placement="top" title="{{ $tooltip }}" aria-label="{{ $tooltip }}">
-        <x-icon type="create" class="fa-fw"  />
+    <x-button.icon icon="create" :label="$tooltip" :href="$route" data-placement="top"
+        class="btn-sm btn-info{{ $wide == 'true' ? ' btn-block btn-social' : '' }}">
         @if ($wide=='true')
             {{ trans('general.create') }}
         @endif
-        <!-- end add button component -->
-    </a>
+    </x-button.icon>
 @endcan

@@ -16,6 +16,7 @@
                 <x-slot:header>{{ $item->display_name }}</x-slot:header>
             @endif
 
+    <h3 class="workspace-section-title"><i class="fas fa-circle-info" aria-hidden="true"></i>{{ trans('general.information') }}</h3>
     <x-input.company-select
         :label="trans('general.company')"
         name="company_id"
@@ -53,12 +54,9 @@
               <x-form.error name="asset_tags.1" />
           </div>
           <div class="col-md-2 col-sm-12">
-              <button type="button" class="add_field_button btn btn-sm btn-theme" name="add_field_button" onclick="Livewire.dispatch('addTagRow', { firstTag: document.getElementById('asset_tag').value })">
-                  <x-icon type="plus" />
-                  <span class="sr-only">
-                      {{ trans('general.new') }}
-                  </span>
-              </button>
+              <x-button.icon icon="plus" class="add_field_button btn-sm btn-theme" name="add_field_button"
+                  :label="trans('button.var.create', ['item_type' => trans('general.asset_tag')])"
+                  onclick="Livewire.dispatch('addTagRow', { firstTag: document.getElementById('asset_tag').value })" />
           </div>
       @endif
   </div>

@@ -6,6 +6,7 @@ use App\Models\Traits\Acceptable;
 use App\Models\Traits\AdjustsQuantity;
 use App\Models\Traits\CompanyableTrait;
 use App\Models\Traits\HasOrders;
+use App\Models\Traits\HasTransferReservations;
 use App\Models\Traits\HasUploads;
 use App\Models\Traits\Loggable;
 use App\Models\Traits\Requestable;
@@ -32,6 +33,7 @@ class Accessory extends SnipeModel
     use CompanyableTrait;
     use HasFactory;
     use HasOrders;
+    use HasTransferReservations;
     use HasUploads;
     use Loggable;
     use Presentable;
@@ -423,7 +425,7 @@ class Accessory extends SnipeModel
      */
     public function currentlyInUseCount(): int
     {
-        return (int) $this->numCheckedOut();
+        return (int) $this->qty - (int) $this->numRemaining();
     }
 
     /**
@@ -441,9 +443,11 @@ class Accessory extends SnipeModel
      */
     public function numRemaining()
     {
-        $checkedout = $this->numCheckedOut();
+        $checkedout = $this->getConnection()->transactionLevel() > 0
+            ? $this->checkouts()->lockForUpdate()->get(['id'])->count()
+            : $this->numCheckedOut();
         $total = $this->qty;
-        $remaining = $total - $checkedout;
+        $remaining = $total - $checkedout - $this->transferReservedQuantity();
 
         return $remaining;
     }
@@ -598,6 +602,6 @@ class Accessory extends SnipeModel
     {
         $direction = strtolower($order) === 'asc' ? 'asc' : 'desc';
 
-        return $query->orderByRaw('(accessories.qty - checkouts_count) ' . $direction);
+        return $query->orderByRaw('(accessories.qty - checkouts_count) '.$direction);
     }
 }

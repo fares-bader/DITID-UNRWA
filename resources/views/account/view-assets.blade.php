@@ -2,32 +2,38 @@
 
 {{-- Page title --}}
 @section('title')
-{{ trans('general.hello_name', array('name' => auth()->user()->display_name)) }}
+{{ auth()->id() == $user->id ? trans('portal.mine') : trans('general.assigned_to', ['name' => $user->display_name]) }}
 @parent
 @stop
 
 {{-- Account page content --}}
 @section('content')
+    @include('account.styles')
+    @php($personal = auth()->id() == $user->id)
+    <div class="employee-space">
+    <header class="ep-panel ep-bar ep-identity">
+        <div class="ep-person">
+            <img src="{{ $user->present()->gravatar() }}" alt="" width="48" height="48">
+            <div><h2>{{ $user->display_name }}</h2><small>{{ collect([$user->employee_num, $user->department?->name, $user->userloc?->name])->filter()->join(' · ') }}</small></div>
+        </div>
+        <div class="ep-actions hidden-print">
+            <a class="btn btn-default btn-sm" href="{{ route('account.portal') }}"><i class="fas fa-home" aria-hidden="true"></i>{{ trans('portal.title') }}</a>
+            @if($personal)
+                <a class="btn btn-primary btn-sm" href="{{ route('profile.print') }}" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i>{{ trans('portal.print_all') }}</a>
+            @endif
+        </div>
+    </header>
 
-    @if (!request()->filled('user_id') || auth()->user()->id == $user->id)
-        @if ($acceptanceQuantity = \App\Models\CheckoutAcceptance::forUser(Auth::user())->pending()->sum('qty'))
-          <div class="row">
-            <div class="col-md-12">
-              <x-alert type="warning" icon="warning">
-                <strong>
-                  <a href="{{ route('account.accept') }}" style="color: white;">
-                    {{ trans_choice('general.unaccepted_profile_warning', $acceptanceQuantity, ['count' => $acceptanceQuantity]) }}
-                  </a>
-                </strong>
-              </x-alert>
-            </div>
-          </div>
-        @endif
+    @if ($personal && ($acceptanceQuantity = \App\Models\CheckoutAcceptance::forUser(auth()->user())->pending()->count()))
+        <a class="ep-panel ep-bar" href="{{ route('account.accept') }}">
+            <strong><i class="fas fa-signature" aria-hidden="true"></i>{{ trans('portal.acceptance') }}</strong>
+            <span class="ep-pill">{{ $acceptanceQuantity }}</span>
+        </a>
     @endif
 
 {{-- Manager View Dropdown --}}
 @if (isset($settings) && $settings->manager_view_enabled && isset($subordinates) && $subordinates->count() > 1)
-  <div class="row hidden-print" style="margin-bottom: 15px;">
+  <div class="hidden-print">
     <div class="col-md-12">
       <form method="GET" action="{{ route('view-assets') }}" class="pull-right" role="form">
         <div class="form-group" style="margin-bottom: 0;">
@@ -50,157 +56,42 @@
   </div>
 @endif
 
-  <div class="row">
-    <div class="col-md-12">
-      <div class="nav-tabs-custom">
+    <div class="nav-tabs-custom ep-tabs">
         <ul class="nav nav-tabs hidden-print">
-
-          <li class="active">
-            <a href="#details" data-toggle="tab">
-              <span class="hidden-lg hidden-md" aria-hidden="true">
-              <i class="fas fa-info-circle fa-2x"></i>
-              </span>
-              <span class="hidden-xs hidden-sm">
-                {{ trans('admin/users/general.info') }}
-              </span>
-            </a>
-          </li>
-
-          <li>
-            <a href="#assets" data-toggle="tab">
-              <span class="hidden-lg hidden-md" aria-hidden="true">
-                <x-icon type="assets" class="fa-2x" />
-              </span>
-              <span class="hidden-xs hidden-sm">
-                {{ trans('general.assets') }}
-                {!! ($user->assets()->AssetsForShow()->count() > 0 ) ? '<span class="badge badge-secondary">'.number_format($user->assets()->AssetsForShow()->count()).'</span>' : '' !!}
-            </span>
-            </a>
-          </li>
-
-          <li>
-            <a href="#licenses" data-toggle="tab">
-            <span class="hidden-lg hidden-md">
-            <i class="far fa-save fa-2x"></i>
-            </span>
-              <span class="hidden-xs hidden-sm">{{ trans('general.licenses') }}
-                {!! ($user->licenses->count() > 0 ) ? '<span class="badge badge-secondary">'.number_format($user->licenses->count()).'</span>' : '' !!}
-            </span>
-            </a>
-          </li>
-
-          <li>
-            <a href="#accessories" data-toggle="tab">
-            <span class="hidden-lg hidden-md">
-            <x-icon type="accessories" class="fa-2x" />
-            </span>
-              <span class="hidden-xs hidden-sm">{{ trans('general.accessories') }}
-                {!! ($user->accessories->count() > 0 ) ? '<span class="badge badge-secondary">'.number_format($user->accessories->count()).'</span>' : '' !!}
-            </span>
-            </a>
-          </li>
-
-          <li>
-            <a href="#consumables" data-toggle="tab">
-            <span class="hidden-lg hidden-md" aria-hidden="true">
-                <x-icon type="consumables" class="fa-2x" />
-              </span>
-              <span class="hidden-xs hidden-sm">{{ trans('general.consumables') }}
-                {!! ($user->consumables->count() > 0 ) ? '<span class="badge badge-secondary">'.number_format($user->consumables->count()).'</span>' : '' !!}
-            </span>
-            </a>
-          </li>
-
-          <li>
-            <a href="#eulas" data-toggle="tab">
-            <span class="hidden-lg hidden-md" aria-hidden="true">
-                <x-icon type="files" class="fa-2x" />
-              </span>
-              <span class="hidden-xs hidden-sm">{{ trans('general.eula') }}
-                {!! ($user->eulas->count() > 0 ) ? '<span class="badge badge-secondary">'.number_format($user->eulas->count()).'</span>' : '' !!}
-            </span>
-            </a>
-          </li>
-
+            @foreach(['inventory' => ['layer-group', trans('portal.inventory')], 'assets' => ['laptop', trans('general.assets')], 'accessories' => ['headphones', trans('general.accessories')], 'consumables' => ['box-open', trans('general.consumables')], 'licenses' => ['key', trans('general.licenses')], 'eulas' => ['file-contract', trans('general.eula_long')], 'details' => ['user', trans('portal.profile')]] as $id => [$icon, $label])
+                <li @class(['active' => $loop->first])>
+                    <a href="#{{ $id }}" data-toggle="tab" title="{{ $label }}" aria-label="{{ $label }}" data-tooltip="true">
+                        <i class="fas fa-{{ $icon }}" aria-hidden="true"></i>
+                    </a>
+                </li>
+            @endforeach
         </ul>
-
         <div class="tab-content">
-          <div class="tab-pane active" id="details">
-            <div class="row">
-
-
-              <!-- Start button column -->
-                <div class="info-stack-container">
-                    <!-- Start button column -->
-                    <div class="col-md-3 col-xs-12 col-sm-push-9 info-stack">
-
-                            <div class="col-md-12 text-center">
-                              <img src="{{ $user->present()->gravatar() }}"  class=" img-thumbnail hidden-print" style="margin-bottom: 20px;" alt="{{ $user->display_name }}" alt="User avatar">
-                            </div>
-
-                              @if (!request()->filled('user_id') || auth()->user()->id == $user->id)
-                                  <div class="col-md-12">
-                                    <a href="{{ route('profile') }}" style="width: 100%;" class="btn btn-sm btn-warning btn-social btn-block hidden-print">
-                                      <x-icon type="edit" />
-                                      {{ trans('general.editprofile') }}
-                                    </a>
-                                  </div>
-
-
-                                  @can('self.profile')
-                                  @if (Auth::user()->ldap_import!='1')
-                                <div class="col-md-12" style="padding-top: 5px;">
-                                  <a href="{{ route('account.password.index') }}" style="width: 100%;" class="btn btn-sm btn-theme btn-social btn-block hidden-print" rel="noopener">
-                                    <x-icon type="password" class="fa-fw" />
-                                    {{ trans('general.changepassword') }}
-                                  </a>
-                                </div>
-                                @endif
-                              @endcan
-
-                            @can('self.api')
-                            <div class="col-md-12" style="padding-top: 5px;">
-                              <a href="{{ route('user.api') }}" style="width: 100%;" class="btn btn-sm btn-theme btn-social btn-block hidden-print" rel="noopener">
-                                <x-icon type="api-key" class="fa-fw" />
-                                {{ trans('general.manage_api_keys') }}
-                              </a>
-                            </div>
-                            @endcan
+          <div class="tab-pane active" id="inventory">
+            @include('account.inventory')
+          </div>
+          <div class="tab-pane" id="details">
+            <div class="ep-bar">
+                <h2>{{ trans('portal.profile') }}</h2>
+                @if($personal)
+                    <div class="ep-actions hidden-print">
+                        @can('self.profile')
+                            <a class="btn btn-default btn-sm" href="{{ route('profile') }}">{{ trans('general.editprofile') }}</a>
+                            @if(!$user->ldap_import)
+                                <a class="btn btn-default btn-sm" href="{{ route('account.password.index') }}">{{ trans('general.changepassword') }}</a>
                             @endif
-
-                              <div class="col-md-12" style="padding-top: 5px;">
-                                <a href="{{ route('profile.print') }}" style="width: 100%;" class="btn btn-sm btn-theme btn-social btn-block hidden-print" target="_blank" rel="noopener">
-                                  <x-icon type="print" class="fa-fw" />
-                                  {{ trans('admin/users/general.print_assigned') }}
-                                </a>
-                              </div>
-
-
-                              <div class="col-md-12" style="padding-top: 5px;">
-                                @if (!empty($user->email))
-                                  <form action="{{ route('profile.email_assets') }}" method="POST">
-                                    {{ csrf_field() }}
-                                    <button style="width: 100%;" class="btn btn-sm btn-theme btn-social btn-block hidden-print" rel="noopener">
-                                      <x-icon type="email" class="fa-fw" />
-                                      {{ trans('admin/users/general.email_assigned') }}
-                                    </button>
-                                  </form>
-                                @else
-                                  <button style="width: 100%;" class="btn btn-sm btn-theme btn-social btn-block hidden-print disabled" rel="noopener" disabled title="{{ trans('admin/users/message.user_has_no_email') }}">
-                                    <x-icon type="email" class="fa-fw" />
-                                    {{ trans('admin/users/general.email_assigned') }}
-                                  </button>
-                                @endif
-                              </div>
-                    <br><br>
+                        @endcan
+                        @can('self.api')
+                            <a class="btn btn-default btn-sm" href="{{ route('user.api') }}">{{ trans('general.manage_api_keys') }}</a>
+                        @endcan
+                        <form action="{{ route('profile.email_assets') }}" method="POST">
+                            @csrf
+                            <button class="btn btn-default btn-sm" @disabled(!$user->email)>{{ trans('admin/users/general.email_assigned') }}</button>
+                        </form>
                     </div>
-              </div>
-
-              <!-- End button column -->
-
-                <div class="col-md-9 col-xs-12 col-sm-pull-3 info-stack">
-
-                <div class="row-new-striped">
+                @endif
+            </div>
+            <div class="row-new-striped">
 
                   <div class="row">
                     <!-- name -->
@@ -404,7 +295,7 @@
                     <!-- empty -->
                     <div class="row">
                       <div class="col-md-3">
-                        {{ trans('general.department') }}
+                        {{ trans('portal.department') }}
                       </div>
                       <div class="col-md-9">
                           {!!  $user->department->present()->formattedNameLink !!}
@@ -424,20 +315,16 @@
                     </div>
                   @endif
 
-                </div> <!--/end striped container-->
-              </div> <!-- end col-md-9 -->
-
-
-
-            </div> <!--/.row-->
-          </div><!-- /.tab-pane -->
-
+            </div>
+          </div>
           <div class="tab-pane" id="assets">
+            <div class="ep-bar ep-table-title">
+                <h2 id="assets-title">{{ trans('general.assets') }}</h2>
+            </div>
             <!-- checked out assets table -->
 
-            <table
+            <table aria-labelledby="assets-title"
                   data-cookie-id-table="userAssignedAssets"
-                  data-toolbar="#userAssetToolbar"
                   data-id-table="userAssets"
                   data-side-pagination="client"
                   data-show-footer="true"
@@ -448,10 +335,6 @@
                   "fileName": "my-assets-{{ date('Y-m-d') }}",
                   "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]
                   }'>
-
-                    <caption id="userAssetToolbar" class="tableCaption">
-                      {{ trans('general.assets') }}
-                    </caption>
 
                     <thead>
                     <tr>
@@ -520,12 +403,9 @@
 
                     </thead>
                     <tbody>
-                    @php
-                      $counter = 1
-                    @endphp
                     @foreach ($user->assets as $asset)
                       <tr>
-                        <td>{{ $counter }}</td>
+                        <td>{{ $loop->iteration }}</td>
                         <td>
                           @if (($asset->image) && ($asset->image!=''))
                             <img src="{{ Storage::disk('public')->url(app('assets_upload_path').e($asset->image)) }}" style="max-height: 30px; width: auto" class="img-responsive" alt="">
@@ -553,7 +433,7 @@
                             {!!  ($asset->model) ? $asset->model->present()->formattedNameLink : trans('general.deleted') !!}
                         </td>
                         <td>
-                          {{ $asset->model->model_number }}
+                          {{ $asset->model?->model_number }}
                         </td>
                         <td>
                           {{ $asset->serial }}
@@ -602,9 +482,6 @@
 
                       </tr>
 
-                      @php
-                        $counter++
-                      @endphp
                     @endforeach
                     </tbody>
                   </table>
@@ -612,9 +489,11 @@
 
 
           <div class="tab-pane" id="licenses">
+            <div class="ep-bar ep-table-title">
+                <h2 id="licenses-title">{{ trans('general.licenses') }}</h2>
+            </div>
 
-              <table
-                      data-toolbar="#userLicensesToolbar"
+              <table aria-labelledby="licenses-title"
                       data-cookie-id-table="userLicenses"
                       data-id-table="userLicenses"
                       data-side-pagination="client"
@@ -626,10 +505,6 @@
                     "fileName": "my-licenses-{{ date('Y-m-d') }}",
                     "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","icon"]
                     }'>
-
-                <caption id="userLicensesToolbar" class="tableCaption">
-                  {{ trans('general.licenses') }}
-                </caption>
 
                 <thead>
                 <tr>
@@ -676,8 +551,10 @@
           </div>
 
           <div class="tab-pane" id="accessories">
-              <table
-                      data-toolbar="#userAccessoryToolbar"
+            <div class="ep-bar ep-table-title">
+                <h2 id="accessories-title">{{ trans('general.accessories') }}</h2>
+            </div>
+              <table aria-labelledby="accessories-title"
                       data-cookie-id-table="userAccessoryTable"
                       data-id-table="userAccessoryTable"
                       id="userAccessoryTable"
@@ -691,10 +568,6 @@
                     "fileName": "export-accessory-{{ str_slug($user->username) }}-{{ date('Y-m-d') }}",
                     "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","delete","download","icon"]
                     }'>
-
-                <caption id="userAccessoryToolbar" class="tableCaption">
-                  {{ trans('general.accessories') }}
-                </caption>
 
 
                 <thead>
@@ -722,8 +595,10 @@
           </div><!-- /accessories-tab -->
 
           <div class="tab-pane" id="consumables">
-              <table
-                      data-toolbar="#userConsumableToolbar"
+            <div class="ep-bar ep-table-title">
+                <h2 id="consumables-title">{{ trans('general.consumables') }}</h2>
+            </div>
+              <table aria-labelledby="consumables-title"
                       data-cookie-id-table="userConsumableTable"
                       data-id-table="userConsumableTable"
                       id="userConsumableTable"
@@ -737,10 +612,6 @@
                     "fileName": "export-consumable-{{ str_slug($user->username) }}-{{ date('Y-m-d') }}",
                     "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","delete","download","icon"]
                     }'>
-
-                <caption id="userConsumableToolbar" class="tableCaption">
-                  {{ trans('general.consumables') }}
-                </caption>
 
                 <thead>
                 <tr>
@@ -769,8 +640,13 @@
               </table>
           </div><!-- /consumables-tab -->
           <div class="tab-pane" id="eulas">
-            <table
-                    data-toolbar="#userEULAToolbar"
+            <div class="ep-bar ep-table-title">
+                <h2 id="eulas-title">{{ trans('general.eula_long') }}</h2>
+                @if($personal)
+                    <a class="btn btn-primary btn-sm" href="{{ route('profile.print.agreements') }}" target="_blank" rel="noopener"><i class="fas fa-print" aria-hidden="true"></i>{{ trans('portal.print_agreements') }}</a>
+                @endif
+            </div>
+            <table aria-labelledby="eulas-title"
                     data-cookie-id-table="userEULATable"
                     data-id-table="userEULATable"
                     id="userEULATable"
@@ -780,15 +656,11 @@
                     data-sort-order="asc"
                     data-sort-name="name"
                     class="table table-striped snipe-table table-hover"
-                    data-url="{{ route('api.self.eulas', ['user_id' => e(request('user_id'))]) }}"
+                    data-url="{{ route('api.self.eulas', $personal ? [] : ['user_id' => $selectedUserId]) }}"
                     data-export-options='{
                     "fileName": "export-eula-{{ str_slug($user->username) }}-{{ date('Y-m-d') }}",
                     "ignoreColumn": ["actions","image","change","checkbox","checkincheckout","delete","purchasecost", "icon"]
                     }'>
-
-              <caption id="userEulaToolbar" class="tableCaption">
-                {{ trans('general.eula_long') }}
-              </caption>
 
               <thead>
               <tr>
@@ -802,16 +674,8 @@
             </table>
           </div><!-- /eulas-tab -->
         </div><!-- /.tab-content -->
-      </div><!-- nav-tabs-custom -->
     </div>
-  </div>
-
-
-
-
-
-
-
+    </div>
 @stop
 
 @section('moar_scripts')

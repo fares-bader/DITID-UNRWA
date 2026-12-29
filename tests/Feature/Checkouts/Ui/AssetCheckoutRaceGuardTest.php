@@ -4,6 +4,7 @@ namespace Tests\Feature\Checkouts\Ui;
 
 use App\Events\CheckoutableCheckedOut;
 use App\Models\Asset;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -41,6 +42,7 @@ class AssetCheckoutRaceGuardTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertRedirect();
 
@@ -58,6 +60,7 @@ class AssetCheckoutRaceGuardTest extends TestCase
             ->post(route('hardware.checkout.store', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertRedirect();
 

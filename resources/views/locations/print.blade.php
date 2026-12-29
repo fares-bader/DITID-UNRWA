@@ -1,35 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ Helper::determineLanguageDirection() }}">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ trans('general.assigned_to', array('name' => $location->display_name)) }} </title>
-    <style>
-        body {
-            font-family: "Arial, Helvetica", sans-serif;
-        }
-        table.inventory {
-            border: solid #000;
-            border-width: 1px 1px 1px 1px;
-            width: 100%;
-        }
-
-        @page {
-            size: auto;
-        }
-        table.inventory th, table.inventory td {
-            border: solid #000;
-            border-width: 0 1px 1px 0;
-            padding: 3px;
-            font-size: 12px;
-        }
-
-        .print-logo {
-            max-height: 40px;
-        }
-
-    </style>
+    @include('partials.print-document-styles')
 </head>
-<body>
+<body class="inventory-print">
 
 @if ($snipeSettings->logo_print_assets=='1')
     @if ($snipeSettings->brand == '3')

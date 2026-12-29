@@ -27,6 +27,8 @@
         :$show_column_search
         :$show_advanced_search
         buttons="licenseButtons"
+        :reorderable_columns="request()->routeIs('licenses.index')"
+        :column_order_key="request()->routeIs('licenses.index') ? 'licenses' : null"
         api_url="{{ $route }}"
         export_filename="export-{{ str_slug($export_name ?? $name) }}-licenses-{{ date('Y-m-d') }}"
     />

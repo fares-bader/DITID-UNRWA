@@ -12,7 +12,6 @@ use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +21,7 @@ use Laravel\Passport\Exceptions\OAuthServerException as PassportOAuthServerExcep
 use League\OAuth2\Server\Exception\OAuthServerException;
 use Livewire\Exceptions\ComponentNotFoundException;
 use Livewire\Exceptions\PublicPropertyNotFoundException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
@@ -72,7 +72,7 @@ class Handler extends ExceptionHandler
      *
      * @param  Request  $request
      * @param  \Exception  $e
-     * @return JsonResponse|RedirectResponse|Response
+     * @return Response
      */
     public function render($request, Throwable $e)
     {
@@ -160,6 +160,9 @@ class Handler extends ExceptionHandler
         // This is traaaaash but it handles models that are not found while using route model binding :(
         // The only alternative is to set that at *each* route, which is crazypants
         if ($e instanceof ModelNotFoundException) {
+            if ($request->routeIs('cmdb.*')) {
+                return parent::render($request, $e);
+            }
             $ids = method_exists($e, 'getIds') ? $e->getIds() : [];
 
             if (in_array('bulkedit', $ids, true)) {
@@ -238,6 +241,7 @@ class Handler extends ExceptionHandler
         'current_password',
         'password',
         'password_confirmation',
+        'sharepoint_client_secret',
     ];
 
     /**

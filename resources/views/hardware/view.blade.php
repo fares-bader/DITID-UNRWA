@@ -7,12 +7,13 @@
 @stop
 
 @section('header_right')
-    <x-button.info-panel-toggle hide-on-xs/>
+    <x-button.info-panel-toggle/>
 @endsection
 
 {{-- Page content --}}
 @section('content')
 
+    <div class="record-page asset-record">
     <x-container columns="2">
 
         @if (!$asset->model)
@@ -47,6 +48,23 @@
                 </x-callout>
             </div>
         @endif
+
+        <div class="col-md-12">
+            <x-record-summary icon="assets" :title="$asset->name ?: ($asset->model?->name ?: $asset->asset_tag)">
+                <x-slot:subtitle>
+                    <bdi dir="ltr">{{ $asset->asset_tag }}</bdi>
+                    @if ($asset->model?->category)
+                        <span>{{ $asset->model->category->name }}</span>
+                    @endif
+                    @if ($asset->name && $asset->model)
+                        <span>{{ $asset->model->name }}</span>
+                    @endif
+                </x-slot:subtitle>
+                <div><small>{{ trans('general.serial_number') }}</small><bdi dir="ltr">{{ $asset->serial ?: trans('general.na') }}</bdi></div>
+                <div><small>{{ trans('general.location') }}</small>{{ $asset->location?->name ?: trans('general.na') }}</div>
+                <div><small>{{ trans('general.status') }}</small><x-info-element.status :infoObject="$asset"/></div>
+            </x-record-summary>
+        </div>
 
         <x-page-column class="col-md-9 main-panel">
 
@@ -101,14 +119,14 @@
                         :count="$checkinReceipts->count()"
                         :tooltip="trans('general.checkin_receipts')"
                     />
-                    <!-- ====== UNRWA CMDB Tab ====== -->
+                    @can('cmdb.use_asset', $asset)
                     <li>
-                        <a href="#cmdb" data-toggle="tab" data-tooltip="true" title="CMDB Configurations" aria-label="CMDB Configurations" aria-controls="cmdb">
-                            <i class="fas fa-project-diagram fa-lg text-purple"></i> 
+                        <a href="#cmdb" data-toggle="tab" data-tooltip="true" title="{{ trans('general.cmdb_nav') }}" aria-label="{{ trans('general.cmdb_nav') }}" aria-controls="cmdb">
+                            <i class="fas fa-project-diagram fa-lg text-purple" aria-hidden="true"></i>
                             <span class="badge bg-purple">{{ $asset->cmdbObjects->count() ?? 0 }}</span>
                         </a>
                     </li>
-                    <!-- ============================ -->
+                    @endcan
                 </x-slot:tabnav>
 
                 <x-slot:tabpanes>
@@ -116,22 +134,21 @@
                     <!-- start details tab content -->
                     <x-tabs.pane name="details">
 
-                        <!-- this just adds a little top space -->
-                        <div class="clearfix visible-lg-block" style="padding: 6px;"></div>
-
-                        <!--  well column -->
-                        <x-page-column class="col-md-4">
+                        <div class="record-dates">
                             <x-well>
-                                <x-info-element.status :infoObject="$asset"/>
+                                <x-icon type="audit" class="fa-fw"/>
+                                <strong>{{ trans('general.next_audit_date') }}</strong><br>
+                                @if ($asset->next_audit_date)
+                                    <span @class(['text-danger' => Carbon::parse($asset->next_audit_date)->isBefore(today())])>
+                                        {{ Helper::getFormattedDateObject($asset->next_audit_date, 'date', false) }}
+                                    </span>
+                                @else
+                                    {{ trans('general.na') }}
+                                @endif
                             </x-well>
-                        </x-page-column>
-                        <!-- ./ well column -->
-
-                        <!--  well column -->
-                        <x-page-column class="col-md-4">
                             <x-well>
                                 <x-icon type="calendar" class="fa-fw"/>
-                                <strong>{{ trans('general.last_checkout') }}</strong>
+                                <strong>{{ trans('general.last_checkout') }}</strong><br>
                                 @if ($asset->last_checkout != '')
                                     {{ Helper::getFormattedDateObject($asset->last_checkout, 'date', false) }}
                                     <span class="text-muted">{{ Carbon::parse($asset->last_checkout)->diffForHumans(['parts' => 2]) }}</span>
@@ -139,14 +156,9 @@
                                     {{ trans('general.na') }}
                                 @endif
                             </x-well>
-                        </x-page-column>
-                        <!--  ./ well column -->
-
-                        <!--  well column -->
-                        <x-page-column class="col-md-4">
                             <x-well>
                                 <x-icon type="expected_checkin" class="fa-fw"/>
-                                <strong>{{ trans('general.expected_checkin') }}</strong>
+                                <strong @class(['text-danger' => $asset->assigned_to && $asset->expected_checkin && Carbon::parse($asset->expected_checkin)->isBefore(today())])>{{ trans('general.expected_checkin') }}</strong><br>
                                 @if ($asset->expected_checkin!='')
                                     {{ Helper::getFormattedDateObject($asset->expected_checkin, 'datetime', false) }}
                                     <span class="text-muted hidden-sm hidden-md">{{ Carbon::parse($asset->expected_checkin)->diffForHumans(['parts' => 2]) }}</span>
@@ -154,13 +166,7 @@
                                     {{ trans('general.na') }}
                                 @endif
                             </x-well>
-
-                        </x-page-column>
-                        <!--  ./ well column -->
-
-                        <!-- set clearfix for responsive design -->
-                        <div class="clearfix"></div>
-
+                        </div>
 
                         <!--  definition list column -->
                         <x-page-column class="col-md-8">
@@ -168,8 +174,8 @@
                             <!-- definition list content -->
                             <x-page-data>
 
-                                <dt class="asset-detail-heading" role="heading" aria-level="3">{{ trans('general.asset_identification') }}</dt>
-                                <dd class="asset-detail-heading-spacer" aria-hidden="true"></dd>
+                                <dt class="record-heading" role="heading" aria-level="3">{{ trans('general.asset_identification') }}</dt>
+                                <dd class="record-spacer" aria-hidden="true"></dd>
 
                                 <x-data-row :label="trans('admin/hardware/form.tag')" copy_what="asset_tag">
                                     <bdi dir="ltr">{{ $asset->asset_tag }}</bdi>
@@ -193,16 +199,16 @@
                                     @endforeach
                                 @endif
 
-                                <dt class="asset-detail-heading" role="heading" aria-level="3">{{ trans('general.asset_value') }}</dt>
-                                <dd class="asset-detail-heading-spacer" aria-hidden="true"></dd>
+                                <dt class="record-heading" role="heading" aria-level="3">{{ trans('general.asset_value') }}</dt>
+                                <dd class="record-spacer" aria-hidden="true"></dd>
 
                                 <x-data-row :label="trans('admin/hardware/table.current_value')" copy_what="current_value">
                                     {{ (($asset->id) && ($asset->location) ? $asset->location->currency : $snipeSettings->default_currency) }}
                                     {{ Helper::formatCurrencyOutput($asset->getDepreciatedValue() )}}
                                 </x-data-row>
 
-                                <dt class="asset-detail-heading" role="heading" aria-level="3">{{ trans('general.asset_status_location') }}</dt>
-                                <dd class="asset-detail-heading-spacer" aria-hidden="true"></dd>
+                                <dt class="record-heading" role="heading" aria-level="3">{{ trans('general.asset_status_location') }}</dt>
+                                <dd class="record-spacer" aria-hidden="true"></dd>
 
                                 <x-data-row :label="trans('general.location')" copy_what="location">
                                     {!! $asset->location?->present()->formattedNameLink !!}
@@ -257,8 +263,8 @@
                                      tail on a DESC ordering) — that was the "Last Note showing
                                      the first-created note" bug. --}}
                                 @if ($asset->journal->first())
-                                    <dt class="asset-detail-heading" role="heading" aria-level="3">{{ trans('general.asset_activity') }}</dt>
-                                    <dd class="asset-detail-heading-spacer" aria-hidden="true"></dd>
+                                    <dt class="record-heading" role="heading" aria-level="3">{{ trans('general.asset_activity') }}</dt>
+                                    <dd class="record-spacer" aria-hidden="true"></dd>
                                     <x-data-row :label="trans('general.last_note')" copy_what="last_note">
                                         <i class="fa-solid fa-quote-left"></i>
                                         {{ $asset->journal->first()->note }}
@@ -482,24 +488,27 @@
                     </x-tabs.pane>
                     <!-- end history tab pane -->
 
-                    <!-- ====== UNRWA CMDB Content Tab Pane ====== -->
+                    @can('cmdb.use_asset', $asset)
                     <x-tabs.pane name="cmdb">
+                        @if(auth()->user()->can('cmdb.create') && auth()->user()->can('cmdb.relationships'))
+                            <p><a class="btn btn-primary btn-sm" href="{{ route('cmdb.objects.create', ['asset_id' => $asset->id]) }}"><i class="fas fa-plus"></i> {{ trans('cmdb.from_asset') }}</a></p>
+                        @endif
                         <div class="table-responsive">
                             <table class="table table-striped">
                                 <thead>
                                     <tr>
-                                        <th>Type</th>
-                                        <th>Configuration Name</th>
-                                        <th>Attributes & Settings</th>
+                                        <th>{{ trans('general.cmdb_report_type') }}</th>
+                                        <th>{{ trans('general.cmdb_report_item_name') }}</th>
+                                        <th>{{ trans('general.cmdb_properties') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse($asset->cmdbObjects as $cmdb)
                                         <tr>
-                                            <td><span class="label label-info"><i class="{{ $cmdb->type->icon }}"></i> {{ $cmdb->type->name }}</span></td>
-                                            <td style="font-weight: bold; font-size: 15px;">{{ $cmdb->name }}</td>
+                                            <td><span class="label label-info"><i class="{{ $cmdb->type?->icon }}"></i> {{ $cmdb->type?->name }}</span></td>
+                                            <td style="font-weight: bold; font-size: 15px;"><a href="{{ route('cmdb.objects.show', $cmdb) }}">{{ $cmdb->name }}</a><br><x-cmdb.state :item="$cmdb" /> <a class="btn btn-xs btn-default" href="{{ route('cmdb.objects.incidents', $cmdb) }}">{{ trans('cmdb.incidents') }}</a></td>
                                             <td>
-                                                <table class="table table-bordered table-condensed" style="background-color: #f9f9f9; margin-bottom: 0;">
+                                                <table class="table table-bordered table-condensed" style="background-color: var(--ui-table-head-bg); margin-bottom: 0;">
                                                     @foreach($cmdb->attributes ?? [] as $key => $val)
                                                         <tr>
                                                             <td style="width: 30%;"><strong>{{ $key }}</strong></td>
@@ -513,7 +522,7 @@
                                         <tr>
                                             <td colspan="3" class="text-center text-muted" style="padding: 30px;">
                                                 <i class="fas fa-info-circle fa-2x"></i><br><br>
-                                                No CMDB configurations linked to this asset yet.
+                                                {{ trans('general.delivery_no_config') }}
                                             </td>
                                         </tr>
                                     @endforelse
@@ -521,6 +530,7 @@
                             </table>
                         </div>
                     </x-tabs.pane>
+                    @endcan
                     <!-- ========================================= -->
                     <!-- ====== UNRWA Load Notes Tab Pane ====== -->
                     <x-tabs.pane name="load-notes-tab">
@@ -528,10 +538,10 @@
                             <table class="table table-striped snipe-table">
                                 <thead>
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Admin</th>
-                                        <th>Issued To</th>
-                                        <th>Action</th>
+                                        <th>{{ trans('general.date') }}</th>
+                                        <th>{{ trans('general.delivery_admin') }}</th>
+                                        <th>{{ trans('general.load_note_recipient') }}</th>
+                                        <th>{{ trans('general.load_note_action') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -542,13 +552,13 @@
                                             <td>{{ $log->target ? $log->target->display_name : 'N/A' }}</td>
                                             <td>
                                                 @can('load_notes.print')
-                                                    <a href="{{ route('hardware.loadnote', $log->id) }}" target="_blank" class="btn btn-sm btn-info"><i class="fas fa-print"></i> Print Load Note</a>
+                                                    <x-button.icon icon="print" :label="trans('general.note_print_original')" :href="route('hardware.loadnote', $log->id)" target="_blank" rel="noopener" class="btn-sm btn-info" />
                                                 @endcan
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="4" class="text-center text-muted">No load notes are available for this asset.</td>
+                                            <td colspan="4" class="text-center text-muted">{{ trans('general.delivery_no_load') }}</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -562,10 +572,10 @@
                             <table class="table table-striped snipe-table">
                                 <thead>
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Admin</th>
-                                        <th>Returned From</th>
-                                        <th>Action</th>
+                                        <th>{{ trans('general.date') }}</th>
+                                        <th>{{ trans('general.delivery_admin') }}</th>
+                                        <th>{{ trans('general.delivery_from') }}</th>
+                                        <th>{{ trans('general.load_note_action') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -576,13 +586,13 @@
                                             <td>{{ $log->target ? $log->target->display_name : 'N/A' }}</td>
                                             <td>
                                                 @can('checkin_receipts.print')
-                                                    <a href="{{ url('/hardware/checkin-receipt/'.$log->id) }}" target="_blank" class="btn btn-sm btn-success"><i class="fas fa-print"></i> Print Receipt</a>
+                                                    <x-button.icon icon="print" :label="trans('general.note_print_return')" :href="route('hardware.checkin_receipt', $log->id)" target="_blank" rel="noopener" class="btn-sm btn-info" />
                                                 @endcan
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="4" class="text-center text-muted">No check-in receipts are available for this asset.</td>
+                                            <td colspan="4" class="text-center text-muted">{{ trans('general.delivery_no_return') }}</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -629,23 +639,11 @@
         </x-page-column>
 
     </x-container>
+    </div>
 
 
 @push('css')
 <style>
-.asset-detail-heading {
-    float: none !important;
-    clear: both;
-    width: 100% !important;
-    padding: 13px 8px 7px !important;
-    border-top: var(--box-header-bottom-border) !important;
-    color: var(--main-theme-color);
-    font-size: 13px;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-}
-
-.asset-detail-heading-spacer { display: none; }
 .asset-force-checkin-form { display: inline-block; margin: 0; }
 </style>
 @endpush
@@ -668,9 +666,12 @@
             });
 
             function loadNoteFormatter(value, row) {
-                if (row.action_type === 'checkout' || (row.action_type && row.action_type.includes('checkout'))) {
-                    return '<a href="{{ url('/') }}/hardware/load-note/' + value + '" target="_blank" class="btn btn-sm btn-info" data-tooltip="true" title="Print Load Note"><i class="fas fa-print"></i> Print Load Note</a>';
-                }
+                @can('load_notes.print')
+                    if (row.action_type && row.action_type.includes('checkout')) {
+                        const url = {{ Illuminate\Support\Js::from(route('hardware.loadnote', '__LOG__')) }};
+                        return tableDocumentLink('print-note', url.replace('__LOG__', value));
+                    }
+                @endcan
                 return '-';
             }
         </script>

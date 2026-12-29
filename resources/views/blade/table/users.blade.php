@@ -24,6 +24,8 @@
         show_column_search="true"
         show_advanced_search="true"
         buttons="userButtons"
+        :reorderable_columns="request()->routeIs('users.index')"
+        :column_order_key="request()->routeIs('users.index') ? 'users' : null"
         api_url="{{ $route }}"
         export_filename="export-users-{{ date('Y-m-d') }}"
     />

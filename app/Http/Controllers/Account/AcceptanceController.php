@@ -260,7 +260,7 @@ class AcceptanceController extends Controller
             $pdf_filename = 'accepted-'.$username_slug.$asset_tag_slug.'-'.date('Y-m-d-h-i-s').'.pdf';
 
             // Generate the PDF content
-            $pdf_content = $acceptance->generateAcceptancePdf($data, $acceptance);
+            $pdf_content = $acceptance->generateAcceptancePdf($data, $pdf_filename);
 
             // Storage::put returns false on silent write failures on
             // non-throwing filesystem drivers. Ignoring the return let

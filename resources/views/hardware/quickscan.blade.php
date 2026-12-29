@@ -126,13 +126,14 @@
         </x-page-column>
 
         <x-page-column class="col-md-6">
-            <div class="box box-default" id="audited-div" style="display: none">
+            <div class="box box-default workspace-scan" id="audited-div">
                 <div class="box-header with-border">
-                    <h2 class="box-title">
+                    <h2 class="box-title" role="status" aria-atomic="true">
                         {{ trans('general.bulkaudit_status') }} (<span id="audit-counter">0</span> {{ trans('general.assets_audited') }})
                     </h2>
                 </div>
                 <div class="box-body">
+                    <p class="workspace-scan-empty text-muted">{{ trans('general.workspace_scan_empty') }}</p>
                     <table id="audited" class="table table-striped snipe-table">
                         <thead>
                             <tr>
@@ -149,7 +150,7 @@
                                 </td>
                             </tr>
                         </thead>
-                        <tbody></tbody>
+                        <tbody aria-live="polite"></tbody>
                     </table>
                 </div>
             </div>

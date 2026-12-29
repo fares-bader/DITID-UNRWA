@@ -496,6 +496,16 @@ class UserFactory extends Factory
         return $this->appendPermission(['reports.view' => '1']);
     }
 
+    public function canExportReports(): static
+    {
+        return $this->appendPermission(['reports.view' => '1', 'reports.export' => '1']);
+    }
+
+    public function canViewActivity(): static
+    {
+        return $this->appendPermission(['activity.view' => '1']);
+    }
+
     public function canImport()
     {
         return $this->appendPermission(['import' => '1']);

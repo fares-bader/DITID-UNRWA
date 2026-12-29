@@ -8,9 +8,9 @@ use App\Models\AssetModel;
 use App\Models\Category;
 use App\Models\CmdbObject;
 use App\Models\CmdbObjectType;
+use App\Models\CompanyableChildScope;
 use App\Models\Component;
 use App\Models\Consumable;
-use App\Models\CompanyableChildScope;
 use App\Models\License;
 use App\Models\Location;
 use App\Models\Manufacturer;
@@ -87,8 +87,9 @@ class InventoryDashboardController extends Controller
     private function availableTypes(): array
     {
         if (! $this->canViewAllInventory) {
-            return self::TYPES;
+            return Gate::allows('cmdb.view') ? self::TYPES : array_values(array_diff(self::TYPES, ['cmdb']));
         }
+
         return array_values(array_filter(self::TYPES, fn (string $type): bool => match ($type) {
             'assets' => Gate::allows('index', Asset::class),
             'cmdb' => Gate::allows('cmdb.view'),
@@ -100,7 +101,7 @@ class InventoryDashboardController extends Controller
     }
 
     /** @param array<string> $types
-     *  @return array<string, array{total: int, issued: int, remaining: int, unavailable: int, warehouse: int|null}>
+     * @return array<string, array{total: int, issued: int, remaining: int, unavailable: int, warehouse: int|null}>
      */
     private function summary(array $types): array
     {
@@ -164,6 +165,7 @@ class InventoryDashboardController extends Controller
             },
         ];
     }
+
     private function groupRows(string $type, string $groupBy, array $filters): LengthAwarePaginator
     {
         [$groupId, $groupName, $base, $total, $issued, $remaining, $unavailable, $warehouse] = $this->aggregateBase($type, $groupBy, $filters);
@@ -188,7 +190,9 @@ class InventoryDashboardController extends Controller
                 ->leftJoin('suppliers as inventory_suppliers', 'inventory_suppliers.id', '=', 'assets.supplier_id')
                 ->leftJoin('manufacturers as inventory_manufacturers', 'inventory_manufacturers.id', '=', 'inventory_models.manufacturer_id');
             $this->applyCommonFilters($query, $type, $filters);
-            if ($filters['status'] !== '') { $query->where('assets.status_id', $filters['status']); }
+            if ($filters['status'] !== '') {
+                $query->where('assets.status_id', $filters['status']);
+            }
             $this->applyInventoryScope($query, $type);
             [$id, $name] = $this->groupColumns($groupBy, 'inventory_categories', 'inventory_models', 'inventory_suppliers', 'inventory_manufacturers', 'assets.supplier_id');
             $remaining = $this->readyAssetExpression();
@@ -200,14 +204,21 @@ class InventoryDashboardController extends Controller
 
         if ($type === 'cmdb') {
             $query = CmdbObject::query()->leftJoin('cmdb_object_types as inventory_types', 'inventory_types.id', '=', 'cmdb_objects.type_id');
-            if ($filters['model'] !== '') { $query->where('cmdb_objects.type_id', $filters['model']); }
-            if ($filters['status'] === 'linked') { $query->has('assets'); }
-            elseif ($filters['status'] === 'unlinked') { $query->doesntHave('assets'); }
+            if ($filters['model'] !== '') {
+                $query->where('cmdb_objects.type_id', $filters['model']);
+            }
+            if ($filters['status'] === 'linked') {
+                $query->has('assets');
+            } elseif ($filters['status'] === 'unlinked') {
+                $query->doesntHave('assets');
+            }
             $this->applyInventoryScope($query, $type);
             $id = $groupBy === 'model' ? 'inventory_types.id' : 'NULL';
             $name = $groupBy === 'model' ? 'inventory_types.name' : 'NULL';
 
-            $linkedAssetExists = 'EXISTS (SELECT 1 FROM asset_cmdb_object JOIN assets as linked_assets ON linked_assets.id = asset_cmdb_object.asset_id AND linked_assets.deleted_at IS NULL WHERE asset_cmdb_object.cmdb_object_id = cmdb_objects.id)';
+            $visibleLinks = Asset::forCmdb()->join('asset_cmdb_object', 'assets.id', '=', 'asset_cmdb_object.asset_id')
+                ->whereColumn('asset_cmdb_object.cmdb_object_id', 'cmdb_objects.id')->selectRaw('1');
+            $linkedAssetExists = 'EXISTS ('.$visibleLinks->toRawSql().')';
 
             return [$id, $name, $query, '1', 'CASE WHEN '.$linkedAssetExists.' THEN 1 ELSE 0 END', 'CASE WHEN '.$linkedAssetExists.' THEN 0 ELSE 1 END', '0', 'NULL'];
         }
@@ -218,8 +229,12 @@ class InventoryDashboardController extends Controller
                 ->leftJoin('manufacturers as inventory_manufacturers', 'inventory_manufacturers.id', '=', 'licenses.manufacturer_id');
             $this->applyCommonFilters($query, $type, $filters);
             $available = $this->licenseSeatCountExpression(false);
-            if ($filters['status'] === 'available') { $query->whereRaw($available.' > 0'); }
-            if ($filters['status'] === 'empty') { $query->whereRaw($available.' = 0'); }
+            if ($filters['status'] === 'available') {
+                $query->whereRaw($available.' > 0');
+            }
+            if ($filters['status'] === 'empty') {
+                $query->whereRaw($available.' = 0');
+            }
             $this->applyInventoryScope($query, $type);
             [$id, $name] = $this->groupColumns($groupBy, 'inventory_categories', 'licenses', 'inventory_suppliers', 'inventory_manufacturers', 'licenses.supplier_id');
             $issued = $this->licenseSeatCountExpression(true);
@@ -246,9 +261,15 @@ class InventoryDashboardController extends Controller
             $issued = '(SELECT COALESCE(SUM(components_assets.assigned_qty), 0) FROM components_assets WHERE components_assets.component_id = components.id)';
         }
         $available = '(CASE WHEN COALESCE('.$table.'.qty, 0) > '.$issued.' THEN COALESCE('.$table.'.qty, 0) - '.$issued.' ELSE 0 END)';
-        if ($filters['status'] === 'available') { $query->whereRaw($available.' > COALESCE('.$table.'.min_amt, 0)'); }
-        if ($filters['status'] === 'low') { $query->whereRaw($available.' > 0 AND '.$available.' <= COALESCE('.$table.'.min_amt, 0)'); }
-        if ($filters['status'] === 'empty') { $query->whereRaw($available.' = 0'); }
+        if ($filters['status'] === 'available') {
+            $query->whereRaw($available.' > COALESCE('.$table.'.min_amt, 0)');
+        }
+        if ($filters['status'] === 'low') {
+            $query->whereRaw($available.' > 0 AND '.$available.' <= COALESCE('.$table.'.min_amt, 0)');
+        }
+        if ($filters['status'] === 'empty') {
+            $query->whereRaw($available.' = 0');
+        }
         $this->applyInventoryScope($query, $type);
         [$id, $name] = $this->groupColumns($groupBy, 'inventory_categories', $table, 'inventory_suppliers', 'inventory_manufacturers', $table.'.default_supplier_id');
 
@@ -353,6 +374,7 @@ class InventoryDashboardController extends Controller
 
         return '('.$query->selectRaw('COUNT(*)')->toRawSql().')';
     }
+
     private function isWarehouseLocation(int|string|null $locationId): bool
     {
         return $locationId !== null && in_array((int) $locationId, $this->warehouseLocationIds(), true);
@@ -402,13 +424,20 @@ class InventoryDashboardController extends Controller
         };
 
         if ($filters['category'] !== '') {
-            if ($type === 'assets' && $hasAggregateJoins) { $query->where('inventory_models.category_id', $filters['category']); }
-            elseif ($type === 'assets') { $query->whereHas('model', fn ($models) => $models->where('category_id', $filters['category'])); }
-            else { $query->where($table.'.category_id', $filters['category']); }
+            if ($type === 'assets' && $hasAggregateJoins) {
+                $query->where('inventory_models.category_id', $filters['category']);
+            } elseif ($type === 'assets') {
+                $query->whereHas('model', fn ($models) => $models->where('category_id', $filters['category']));
+            } else {
+                $query->where($table.'.category_id', $filters['category']);
+            }
         }
         if ($filters['model'] !== '') {
-            if ($type === 'assets') { $query->where('assets.model_id', $filters['model']); }
-            elseif ($type !== 'cmdb') { $query->where($table.'.id', $filters['model']); }
+            if ($type === 'assets') {
+                $query->where('assets.model_id', $filters['model']);
+            } elseif ($type !== 'cmdb') {
+                $query->where($table.'.id', $filters['model']);
+            }
         }
         if ($filters['supplier'] !== '') {
             $column = in_array($type, ['accessories', 'consumables', 'components'], true) ? 'default_supplier_id' : 'supplier_id';
@@ -429,7 +458,9 @@ class InventoryDashboardController extends Controller
         if ($type === 'assets') {
             $query = Asset::query()->with(['model.category', 'model.manufacturer', 'supplier', 'status'])->select(['id', 'asset_tag', 'model_id', 'status_id', 'assigned_to', 'supplier_id', 'location_id']);
             $this->applyCommonFilters($query, $type, $filters, false);
-            if ($filters['status'] !== '') { $query->where('status_id', $filters['status']); }
+            if ($filters['status'] !== '') {
+                $query->where('status_id', $filters['status']);
+            }
             $this->applyInventoryScope($query, $type);
             $this->applyGroupConstraint($query, $type, $groupBy, $filters['group']);
 
@@ -451,9 +482,14 @@ class InventoryDashboardController extends Controller
 
         if ($type === 'cmdb') {
             $query = $this->inventoryQuery('cmdb')->with('type')->withCount('assets');
-            if ($filters['model'] !== '') { $query->where('type_id', $filters['model']); }
-            if ($filters['status'] === 'linked') { $query->has('assets'); }
-            elseif ($filters['status'] === 'unlinked') { $query->doesntHave('assets'); }
+            if ($filters['model'] !== '') {
+                $query->where('type_id', $filters['model']);
+            }
+            if ($filters['status'] === 'linked') {
+                $query->has('assets');
+            } elseif ($filters['status'] === 'unlinked') {
+                $query->doesntHave('assets');
+            }
             $this->applyGroupConstraint($query, $type, $groupBy, $filters['group']);
 
             return $query->paginate(30)->through(fn (CmdbObject $item): array => [
@@ -468,7 +504,7 @@ class InventoryDashboardController extends Controller
                 'remaining' => $item->assets_count > 0 ? 0 : 1,
                 'unavailable' => 0,
                 'warehouse' => null,
-                'url' => Gate::allows('cmdb.view') ? route('cmdb.objects.index') : null,
+                'url' => Gate::allows('cmdb.view') ? route('cmdb.objects.show', $item) : null,
             ]);
         }
 
@@ -534,26 +570,42 @@ class InventoryDashboardController extends Controller
     {
         if ($type === 'licenses') {
             $available = $this->licenseSeatCountExpression(false);
-            if ($filters['status'] === 'available') { $query->whereRaw($available.' > 0'); }
-            if ($filters['status'] === 'empty') { $query->whereRaw($available.' = 0'); }
+            if ($filters['status'] === 'available') {
+                $query->whereRaw($available.' > 0');
+            }
+            if ($filters['status'] === 'empty') {
+                $query->whereRaw($available.' = 0');
+            }
 
             return;
         }
 
         $table = $type;
-        if ($type === 'accessories') { $issued = '(SELECT COUNT(*) FROM accessories_checkout WHERE accessories_checkout.accessory_id = accessories.id)'; }
-        elseif ($type === 'consumables') { $issued = '(SELECT COUNT(*) FROM consumables_users WHERE consumables_users.consumable_id = consumables.id)'; }
-        else { $issued = '(SELECT COALESCE(SUM(components_assets.assigned_qty), 0) FROM components_assets WHERE components_assets.component_id = components.id)'; }
+        if ($type === 'accessories') {
+            $issued = '(SELECT COUNT(*) FROM accessories_checkout WHERE accessories_checkout.accessory_id = accessories.id)';
+        } elseif ($type === 'consumables') {
+            $issued = '(SELECT COUNT(*) FROM consumables_users WHERE consumables_users.consumable_id = consumables.id)';
+        } else {
+            $issued = '(SELECT COALESCE(SUM(components_assets.assigned_qty), 0) FROM components_assets WHERE components_assets.component_id = components.id)';
+        }
         $remaining = '(CASE WHEN COALESCE('.$table.'.qty, 0) > '.$issued.' THEN COALESCE('.$table.'.qty, 0) - '.$issued.' ELSE 0 END)';
 
-        if ($filters['status'] === 'available') { $query->whereRaw($remaining.' > COALESCE('.$table.'.min_amt, 0)'); }
-        if ($filters['status'] === 'low') { $query->whereRaw($remaining.' > 0 AND '.$remaining.' <= COALESCE('.$table.'.min_amt, 0)'); }
-        if ($filters['status'] === 'empty') { $query->whereRaw($remaining.' = 0'); }
+        if ($filters['status'] === 'available') {
+            $query->whereRaw($remaining.' > COALESCE('.$table.'.min_amt, 0)');
+        }
+        if ($filters['status'] === 'low') {
+            $query->whereRaw($remaining.' > 0 AND '.$remaining.' <= COALESCE('.$table.'.min_amt, 0)');
+        }
+        if ($filters['status'] === 'empty') {
+            $query->whereRaw($remaining.' = 0');
+        }
     }
 
     private function applyGroupConstraint(Builder $query, string $type, string $groupBy, ?string $groupValue): void
     {
-        if ($groupValue === null) { return; }
+        if ($groupValue === null) {
+            return;
+        }
         if ($type === 'cmdb') {
             if ($groupBy === 'model') {
                 $groupValue === '-1' ? $query->whereNull('type_id') : $query->where('type_id', $groupValue);
@@ -563,11 +615,17 @@ class InventoryDashboardController extends Controller
         }
 
         if ($groupValue === '-1') {
-            if ($groupBy === 'category' && $type === 'assets') { $query->whereDoesntHave('model.category'); }
-            elseif ($groupBy === 'category') { $query->whereNull($type.'.category_id'); }
-            elseif ($groupBy === 'supplier') { $query->whereNull(in_array($type, ['accessories', 'consumables', 'components'], true) ? $type.'.default_supplier_id' : $type.'.supplier_id'); }
-            elseif ($groupBy === 'manufacturer' && $type === 'assets') { $query->whereDoesntHave('model.manufacturer'); }
-            elseif ($groupBy === 'manufacturer') { $query->whereNull($type.'.manufacturer_id'); }
+            if ($groupBy === 'category' && $type === 'assets') {
+                $query->whereDoesntHave('model.category');
+            } elseif ($groupBy === 'category') {
+                $query->whereNull($type.'.category_id');
+            } elseif ($groupBy === 'supplier') {
+                $query->whereNull(in_array($type, ['accessories', 'consumables', 'components'], true) ? $type.'.default_supplier_id' : $type.'.supplier_id');
+            } elseif ($groupBy === 'manufacturer' && $type === 'assets') {
+                $query->whereDoesntHave('model.manufacturer');
+            } elseif ($groupBy === 'manufacturer') {
+                $query->whereNull($type.'.manufacturer_id');
+            }
 
             return;
         }

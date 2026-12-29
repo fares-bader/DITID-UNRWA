@@ -13,6 +13,17 @@
 
 {{-- Page content --}}
 @section('content')
+    @php($summaryAssetCount = $model->assets()->AssetsForShow()->count())
+    <x-record-summary :title="$model->name" icon="model">
+        <x-slot:subtitle>
+            {{ trans('general.asset_models') }}
+            @if ($model->model_number)<bdi>{{ $model->model_number }}</bdi>@endif
+        </x-slot:subtitle>
+        @can('view', \App\Models\Asset::class)
+            <div><small>{{ trans('general.assets') }}</small><strong>{{ number_format($summaryAssetCount) }}</strong></div>
+        @endcan
+    </x-record-summary>
+
     <x-container columns="2">
 
         @if ($model->deleted_at!='')
@@ -26,7 +37,7 @@
         <x-page-column class="col-md-9 main-panel">
             <x-tabs>
                 <x-slot:tabnav>
-                    <x-tabs.asset-tab count="{{ $model->assets()->AssetsForShow()->count() }}" />
+                    <x-tabs.asset-tab count="{{ $summaryAssetCount }}" />
                     <x-tabs.files-tab :item="$model" count="{{ $model->uploads()->count() }}"/>
                     <x-tabs.orders-tab count="{{ $model->ordersCount() }}"/>
                     <x-tabs.history-tab count="{{ $model->history()->count() }}" :model="$model"/>

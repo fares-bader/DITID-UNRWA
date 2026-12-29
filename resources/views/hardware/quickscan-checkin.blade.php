@@ -111,13 +111,14 @@
         </x-page-column>
 
         <x-page-column class="col-md-6">
-            <div class="box box-default" id="checkedin-div" style="display: none">
+            <div class="box box-default workspace-scan" id="checkedin-div">
                 <div class="box-header with-border">
-                    <h2 class="box-title">
+                    <h2 class="box-title" role="status" aria-atomic="true">
                         {{ trans('general.quickscan_checkin_status') }} (<span id="checkin-counter">0</span> {{ trans('general.assets_checked_in_count') }})
                     </h2>
                 </div>
                 <div class="box-body">
+                    <p class="workspace-scan-empty text-muted">{{ trans('general.workspace_scan_empty') }}</p>
                     <table id="checkedin" class="table table-striped snipe-table">
                         <thead>
                             <tr>
@@ -133,7 +134,7 @@
                                 </td>
                             </tr>
                         </thead>
-                        <tbody></tbody>
+                        <tbody aria-live="polite"></tbody>
                     </table>
                 </div>
             </div>

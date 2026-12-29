@@ -4,6 +4,7 @@ namespace Tests\Feature\Checkouts\Api;
 
 use App\Events\CheckoutableCheckedOut;
 use App\Models\Asset;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -42,6 +43,7 @@ class AssetCheckoutRaceGuardTest extends TestCase
             ->postJson(route('api.asset.checkout', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertStatusMessageIs('error');
 
@@ -59,6 +61,7 @@ class AssetCheckoutRaceGuardTest extends TestCase
             ->postJson(route('api.asset.checkout', $asset), [
                 'checkout_to_type' => 'user',
                 'assigned_user' => User::factory()->create()->id,
+                'destination_location' => Location::factory()->create()->id,
             ])
             ->assertStatusMessageIs('error');
 

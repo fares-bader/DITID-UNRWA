@@ -90,10 +90,12 @@ class UsersController extends Controller
 
         $user = new User;
 
+        $cmdbLocations = auth()->user()->can('cmdb.manage_locations', $user)
+            ? Location::orderBy('name')->get(['id', 'name', 'parent_id'])->keyBy('id') : collect();
         $inventoryWarehouses = auth()->user()->can('inventory_dashboard.manage_warehouses', $user)
             ? Location::where('is_warehouse', true)->orderBy('name')->get(['id', 'name']) : collect();
 
-        return view('users/edit', compact('groups', 'userGroups', 'permissions', 'userPermissions', 'inventoryWarehouses'))
+        return view('users/edit', compact('groups', 'userGroups', 'permissions', 'userPermissions', 'inventoryWarehouses', 'cmdbLocations'))
             ->with('user', $user);
     }
 
@@ -170,8 +172,11 @@ class UsersController extends Controller
 
         if ($user->save()) {
             $user->syncCompaniesWithLogging(Company::getIdsForCurrentUser($companyIds));
+            if ($request->hasAny(['cmdb_location_access_present', 'cmdb_location_ids'])) {
+                $user->syncCmdbLocations($request->input('cmdb_location_ids') ?? []);
+            }
             if ($request->hasAny(['inventory_warehouse_access_present', 'inventory_warehouse_ids'])) {
-                $user->inventoryDashboardWarehouseGrants()->sync($request->input('inventory_warehouse_ids') ?? []);
+                $user->syncInventoryWarehousesWithLogging($request->input('inventory_warehouse_ids') ?? []);
             }
 
             if (($user->activated == '1') && ($user->email != '') && ($request->input('send_welcome') == '1')) {
@@ -244,10 +249,12 @@ class UsersController extends Controller
             $userPermissions = Helper::selectedPermissionsArray($permissions, $user->permissions);
             $permissions = $this->filterDisplayable($permissions);
 
+            $cmdbLocations = auth()->user()->can('cmdb.manage_locations', $user)
+                ? Location::orderBy('name')->get(['id', 'name', 'parent_id'])->keyBy('id') : collect();
             $inventoryWarehouses = auth()->user()->can('inventory_dashboard.manage_warehouses', $user)
                 ? Location::where('is_warehouse', true)->orderBy('name')->get(['id', 'name']) : collect();
 
-            return view('users/edit', compact('user', 'groups', 'userGroups', 'permissions', 'userPermissions', 'inventoryWarehouses'))->with('item', $user);
+            return view('users/edit', compact('user', 'groups', 'userGroups', 'permissions', 'userPermissions', 'inventoryWarehouses', 'cmdbLocations'))->with('item', $user);
         }
 
     }
@@ -362,8 +369,11 @@ class UsersController extends Controller
         if ($user->save()) {
             $user->syncCompaniesWithLogging(Company::getIdsForCurrentUser($companyIds));
 
+            if ($request->hasAny(['cmdb_location_access_present', 'cmdb_location_ids'])) {
+                $user->syncCmdbLocations($request->input('cmdb_location_ids') ?? []);
+            }
             if ($request->hasAny(['inventory_warehouse_access_present', 'inventory_warehouse_ids'])) {
-                $user->inventoryDashboardWarehouseGrants()->sync($request->input('inventory_warehouse_ids') ?? []);
+                $user->syncInventoryWarehousesWithLogging($request->input('inventory_warehouse_ids') ?? []);
             }
 
             // Redirect to the user page

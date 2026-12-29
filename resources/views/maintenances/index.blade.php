@@ -51,7 +51,7 @@
                                 var maintenanceId = match[1];
                                 var printUrl = '{{ url('/') }}/hardware/maintenances/' + maintenanceId + '/gate-pass';
                                 
-                                var printBtn = '<a href="' + printUrl + '" class="btn btn-sm bg-purple btn-print-gatepass" target="_blank" data-tooltip="true" title="Print Gate Pass" style="margin-right: 4px;"><i class="fas fa-print fa-fw"></i></a>';
+                                var printBtn = '<a href="' + printUrl + '" class="btn btn-sm bg-purple btn-print-gatepass" target="_blank" data-tooltip="true" title="{{ trans('general.maintenance_print_pass') }}" style="margin-inline-end: 4px;"><i class="fas fa-print fa-fw"></i></a>';
                                 
                                 editBtn.before(printBtn);
                             }

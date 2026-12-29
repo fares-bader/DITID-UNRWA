@@ -7,6 +7,16 @@ use Tests\TestCase;
 
 class ShowModalsTest extends TestCase
 {
+    public function test_company_modal_requires_create_permission_and_uses_the_company_endpoint(): void
+    {
+        $url = route('modal.show', 'company');
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->createCompanies()->create())->get($url)->assertOk()
+            ->assertSee(trans('admin/companies/table.create'))
+            ->assertSee('action="'.route('api.companies.store').'"', false)
+            ->assertSee('name="name"', false)->assertSee('id="modal-save"', false);
+    }
+
     public function test_user_modal_renders()
     {
         // Force distinctive attribute values here rather than accepting the

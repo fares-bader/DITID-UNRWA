@@ -1,32 +1,32 @@
 @extends('layouts/default')
-@section('title', 'Fulfill Request #' . $request->id)
+@section('title', trans('general.unrwa_fulfill_request', ['id' => $request->id]))
 
 @section('content')
 <div class="row">
     <div class="col-md-12">
         <div class="box box-solid box-primary">
-            <div class="box-header with-border"><h3 class="box-title">Request Details</h3></div>
+            <div class="box-header with-border workflow-heading"><h3 class="box-title">{{ trans('general.unrwa_request_details') }}</h3></div>
             <div class="box-body" style="font-size: 15px;">
                 <div class="row">
                     <div class="col-md-6">
-                        <p><strong>Requested By:</strong> <span class="text-primary">{{ $request->user->display_name }}</span></p>
-                        <p><strong>Category:</strong> <span class="label label-info">{{ $request->category->name }}</span></p>
-                        @if($request->assetModel) <p><strong>Specific Model:</strong> {{ $request->assetModel->name }}</p> @endif
+                        <p><strong>{{ trans('general.unrwa_request_requested_by') }}</strong> <span class="text-primary">{{ $request->user->display_name }}</span></p>
+                        <p><strong>{{ trans('general.category') }}</strong> <span class="label label-info">{{ $request->category->name }}</span></p>
+                        @if($request->assetModel) <p><strong>{{ trans('general.unrwa_request_requested_model') }}</strong> {{ $request->assetModel->name }}</p> @endif
                     </div>
                     <div class="col-md-6 text-right">
-                        <p><strong>Requested Quantity:</strong> <span class="badge" style="font-size: 18px; background-color: #d9534f;">{{ $request->quantity }}</span></p>
-                        @if($request->fulfilled_assets_count > 0)<p><strong>Already fulfilled:</strong> {{ $request->fulfilled_assets_count }} · <strong>Remaining:</strong> <span id="maxQty">{{ $request->remaining_quantity }}</span></p>@else<span id="maxQty" class="sr-only">{{ $request->remaining_quantity }}</span>@endif
-                        <p><strong>Notes:</strong> {{ $request->notes ?: 'None' }}</p>
+                        <p><strong>{{ trans('general.unrwa_request_requested_quantity') }}</strong> <span class="badge" style="font-size: 18px; background-color: #d9534f;">{{ $request->quantity }}</span></p>
+                        @if($request->fulfilled_assets_count > 0)<p><strong>{{ trans('general.unrwa_request_fulfilled_quantity') }}</strong> {{ $request->fulfilled_assets_count }} · <strong>{{ trans('general.unrwa_request_remaining_quantity') }}</strong> <span id="maxQty">{{ $request->remaining_quantity }}</span></p>@else<span id="maxQty" class="sr-only">{{ $request->remaining_quantity }}</span>@endif
+                        <p><strong>{{ trans('general.notes') }}</strong> {{ $request->notes ?: '—' }}</p>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="box box-default">
-            <div class="box-header with-border">
-                <h3 class="box-title">Select Assets to Fulfill</h3>
-                <div class="box-tools pull-right">
-                    Selected: <strong id="selectedCount" class="text-success" style="font-size: 16px;" aria-live="polite">0</strong> / {{ $request->remaining_quantity }} remaining
+            <div class="box-header with-border workflow-heading">
+                <h3 class="box-title">{{ trans('general.delivery_choose') }}</h3>
+                <div class="box-tools">
+                    {{ trans('general.request_selected') }}<strong id="selectedCount" class="text-success" style="font-size: 16px;" aria-live="polite">0</strong> / {{ $request->remaining_quantity }} {{ trans('general.unrwa_request_remaining_quantity') }}
                 </div>
             </div>
             
@@ -39,16 +39,16 @@
                     <input type="hidden" name="unrwa_request_ids[]" value="{{ $request->id }}">
                     <div id="selected-assets-container"></div>
                 @if($availableAssets->count() > 0)
-                    <div class="table-responsive" role="region" aria-label="Available assets" tabindex="0">
+                    <div class="table-responsive" role="region" aria-label="{{ trans('general.delivery_choose') }}" tabindex="0">
                     <table class="table table-striped table-hover">
                         <thead>
                             <tr>
                                 <th style="width: 30px;"></th>
-                                <th>Asset Tag</th>
-                                <th>Model</th>
-                                <th>Serial</th>
-                                <th>Status</th>
-                                <th>Location</th>
+                                <th>{{ trans('general.asset_tag') }}</th>
+                                <th>{{ trans('general.delivery_model') }}</th>
+                                <th>{{ trans('general.serial') }}</th>
+                                <th>{{ trans('general.status') }}</th>
+                                <th>{{ trans('general.location') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -56,13 +56,13 @@
                                 <tr>
                                     <td>
                                         <input type="checkbox" id="asset-{{ $asset->id }}" name="request_assets[{{ $request->id }}][]" value="{{ $asset->id }}" data-status="{{ $asset->status_id }}" data-asset-tag="{{ $asset->asset_tag }}" class="asset-checkbox" style="transform: scale(1.5);">
-                                        <label class="sr-only" for="asset-{{ $asset->id }}">Select asset {{ $asset->asset_tag }}</label>
+                                        <label class="sr-only" for="asset-{{ $asset->id }}">{{ trans('general.select') }}{{ $asset->asset_tag }}</label>
                                     </td>
                                     <td style="font-weight:bold;">{{ $asset->asset_tag }}</td>
                                     <td>{{ $asset->model->name }}</td>
                                     <td>{{ $asset->serial ?: '-' }}</td>
                                     <td><span class="label" style="background-color: {{ $asset->status->color }};">{{ $asset->status->name }}</span></td>
-                                    <td>{{ $asset->location ? $asset->location->name : 'Default' }}</td>
+                                    <td>{{ $asset->location ? $asset->location->name : trans('general.delivery_default') }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -70,7 +70,7 @@
                     </div>
                 @else
                     <div class="alert alert-warning">
-                        <i class="fas fa-exclamation-triangle"></i> No available items found for this category/model in the inventory.
+                        <i class="fas fa-exclamation-triangle"></i> {{ trans('general.delivery_none') }}
                     </div>
                 @endif
             </div>
@@ -78,7 +78,7 @@
             <div class="box-footer">
                 <p id="selection-limit-message" class="text-danger" role="status" aria-live="polite"></p>
                 <button type="button" class="btn bg-maroon pull-right" id="openModalBtn" disabled>
-                    <i class="fas fa-truck"></i> Proceed to Dispatch (<span id="btnCount">0</span> Items)
+                    <i class="fas fa-truck"></i> {{ trans('general.delivery_continue') }} (<span id="btnCount">0</span>)
                 </button>
             </div>
         </div>
@@ -90,30 +90,30 @@
   <div class="modal-dialog" role="document">
     <div class="modal-content">
       <div class="modal-header bg-maroon" style="color: white;">
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color: white;"><span aria-hidden="true">&times;</span></button>
-        <h4 class="modal-title"><i class="fas fa-file-invoice"></i> Dispatch Details (Load Note)</h4>
+        <button type="button" class="close" data-dismiss="modal" aria-label="{{ trans('general.close') }}" style="color: white;"><span aria-hidden="true">&times;</span></button>
+        <h4 class="modal-title"><i class="fas fa-file-invoice"></i> {{ trans('general.delivery_details') }}</h4>
       </div>
       <div class="modal-body">
           <div class="form-group">
-              <label for="destination_location">Destination location <span class="text-danger">*</span></label>
-              <select class="form-control js-data-ajax" data-endpoint="locations" data-company-id="{{ $request->user->company_id }}" data-placeholder="Select a destination" name="destination_location" id="destination_location" form="fulfillForm" required>
+              <label for="destination_location">{{ trans('general.unrwa_request_delivery_location') }}<span class="text-danger">*</span></label>
+              <select class="form-control js-data-ajax" data-endpoint="locations" data-company-id="{{ $request->user->company_id }}" data-placeholder="{{ trans('general.select_location') }}" name="destination_location" id="destination_location" form="fulfillForm" required>
                   @if($request->user->location)
                       <option value="{{ $request->user->location_id }}" selected>{{ $request->user->location->name }}</option>
                   @endif
               </select>
-              <p class="help-block">Choose the physical location where the assets will be placed.</p>
+              <p class="help-block">{{ trans('general.delivery_location_help') }}</p>
           </div>
           <div class="form-group">
-              <label for="driver_name">Driver's Name</label>
-              <input type="text" class="form-control" id="driver_name" name="driver_name" form="fulfillForm" placeholder="Optional">
+              <label for="driver_name">{{ trans('general.delivery_driver') }}</label>
+              <input type="text" class="form-control" id="driver_name" name="driver_name" form="fulfillForm" placeholder="{{ trans('general.optional') }}">
           </div>
           <div class="form-group">
-              <label for="vehicle_number">Wagon / Track No.</label>
-              <input type="text" class="form-control" id="vehicle_number" name="vehicle_number" form="fulfillForm" placeholder="Optional">
+              <label for="vehicle_number">{{ trans('general.delivery_vehicle') }}</label>
+              <input type="text" class="form-control" id="vehicle_number" name="vehicle_number" form="fulfillForm" placeholder="{{ trans('general.optional') }}">
           </div>
           <div class="form-group">
-              <label for="contract_po_number">SAP PO Number</label>
-              <input type="text" class="form-control" id="contract_po_number" name="contract_po_number" form="fulfillForm" placeholder="Optional">
+              <label for="contract_po_number">{{ trans('general.delivery_po') }}</label>
+              <input type="text" class="form-control" id="contract_po_number" name="contract_po_number" form="fulfillForm" placeholder="{{ trans('general.optional') }}">
           </div>
           <div class="form-group">
               <label for="agency_representative_user_id">{{ trans('general.agency_representative') }}</label>
@@ -121,11 +121,11 @@
           </div>
           <div class="form-group">
               <label for="agency_representative_name">{{ trans('general.agency_representative_manual') }}</label>
-              <input type="text" class="form-control" id="agency_representative_name" name="agency_representative_name" form="fulfillForm" maxlength="191" placeholder="Optional">
+              <input type="text" class="form-control" id="agency_representative_name" name="agency_representative_name" form="fulfillForm" maxlength="191" placeholder="{{ trans('general.optional') }}">
           </div>
           <div class="form-group">
-              <label for="note">Notes</label>
-              <textarea class="form-control" id="note" name="note" form="fulfillForm" rows="2" placeholder="Fulfilled request #{{ $request->id }}"></textarea>
+              <label for="note">{{ trans('general.notes') }}</label>
+              <textarea class="form-control" id="note" name="note" form="fulfillForm" rows="2" placeholder="{{ trans('general.unrwa_fulfill_request', ['id' => $request->id]) }}"></textarea>
           </div>
           <hr>
           <div class="form-group" id="remainder-decision" style="display:none;" aria-live="polite">
@@ -144,11 +144,11 @@
           <div class="form-group">
               <label class="form-control" style="cursor: pointer; background-color: #f9f9f9; border-left: 3px solid #0055A4;">
                   <input type="checkbox" id="send_pdf_email" name="send_pdf_email" value="1" form="fulfillForm" checked>
-                  <strong>Send Bulk PDF Load Note via Email</strong>
+                  <strong>{{ trans('general.delivery_send') }}</strong>
               </label>
           </div>
           <div class="form-group">
-              <label for="cc_email">CC Email (Manager/Security)</label>
+              <label for="cc_email">{{ trans('general.delivery_cc') }}</label>
               <div class="input-group">
                   <span class="input-group-addon"><i class="fas fa-envelope"></i></span>
                   <input class="form-control" type="email" id="cc_email" name="cc_email" form="fulfillForm" placeholder="security@unrwa.org">
@@ -156,8 +156,8 @@
           </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-        <button type="submit" form="fulfillForm" class="btn btn-success" id="confirmFulfillBtn"><i class="fas fa-check"></i> Confirm & Fulfill</button>
+        <button type="button" class="btn btn-default" data-dismiss="modal">{{ trans('general.cancel') }}</button>
+        <button type="submit" form="fulfillForm" class="btn btn-success" id="confirmFulfillBtn"><i class="fas fa-check"></i> {{ trans('general.delivery_confirm') }}</button>
       </div>
     </div>
   </div>
@@ -195,7 +195,7 @@
             if (checkedCount > maxQty) {
                 $(this).prop('checked', false);
                 checkedCount--;
-                $('#selection-limit-message').text('You cannot select more than the requested quantity (' + maxQty + ').');
+                $('#selection-limit-message').text(@json(trans('general.delivery_limit')));
             }
 
             checkedCheckboxes = $('.asset-checkbox:checked');
@@ -218,7 +218,7 @@
             var selected = $('.asset-checkbox:checked');
             if (!selected.length) {
                 event.preventDefault();
-                $('#selection-limit-message').text('Select at least one asset to continue.');
+                $('#selection-limit-message').text(@json(trans('general.delivery_min')));
                 return;
             }
             if (selected.length < maxQty && !$('#remainder-action').val()) {
@@ -238,7 +238,7 @@
             selected.each(function() {
                 $('<input>', { type: 'hidden', name: 'selected_assets[]', value: this.value }).appendTo('#selected-assets-container');
             });
-            $('#confirmFulfillBtn').html('<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Processing...').prop('disabled', true).attr('aria-busy', 'true');
+            $('#confirmFulfillBtn').html('<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> ' + @json(trans('general.processing'))).prop('disabled', true).attr('aria-busy', 'true');
         });
     });
 </script>

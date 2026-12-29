@@ -98,6 +98,16 @@ class RestoreFromBackupBinaryPickerTest extends TestCase
         $this->assertContains('public/uploads/setting-*', RestoreFromBackup::PUBLIC_FILES);
     }
 
+    public function test_backup_and_restore_use_the_same_private_directory_for_signed_notes(): void
+    {
+        $signedNotes = base_path(RestoreFromBackup::SIGNED_NOTES_DIRECTORY);
+        $this->assertSame(storage_path('private_uploads/signed_notes'), $signedNotes);
+        $this->assertContains(dirname($signedNotes), config('backup.backup.source.files.include'));
+        foreach (['pdf', 'jpg', 'jpeg', 'png'] as $extension) {
+            $this->assertContains($extension, config('filesystems.allowed_upload_extensions_array'));
+        }
+    }
+
     public function test_skip_ssl_is_absent_from_dump_config_by_default(): void
     {
         // Regression: spatie's processExtraDumpParameters iterates the dump

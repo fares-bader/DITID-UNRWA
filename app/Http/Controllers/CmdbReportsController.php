@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Cmdb\BuildPerformanceReportAction;
+use App\Actions\Cmdb\ExportPerformanceReportAction;
 use App\Helpers\CmdbXlsxWriter;
+use App\Http\Requests\CmdbPerformanceRequest;
 use App\Models\CmdbObject;
 use App\Models\CmdbObjectType;
 use App\Models\Department;
 use App\Models\Location;
+use App\Policies\CmdbPolicy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -14,6 +18,21 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CmdbReportsController extends Controller
 {
+    public function performance(CmdbPerformanceRequest $request, ?string $format = null): View|\Symfony\Component\HttpFoundation\Response
+    {
+        $filters = $request->validated() + ['from' => today()->subDays(29)->toDateString(), 'to' => today()->toDateString()];
+        $report = BuildPerformanceReportAction::run($filters);
+        if ($format !== null) {
+            return ExportPerformanceReportAction::run($report, $format);
+        }
+        $allowed = app(CmdbPolicy::class)->locationIds($request->user());
+        $locations = Location::when($allowed !== null, fn (Builder $query) => $query->whereKey($allowed))
+            ->orderBy('name')->get(['id', 'name']);
+        $types = CmdbObjectType::orderBy('name')->get(['id', 'name']);
+
+        return view('cmdb.reports.performance', $report + compact('locations', 'types'));
+    }
+
     public function index(Request $request): View
     {
         $filters = $this->filters($request);
@@ -27,7 +46,7 @@ class CmdbReportsController extends Controller
         return view('cmdb.reports.index', [
             'filters' => $filters,
             'types' => CmdbObjectType::query()->orderBy('name')->get(['id', 'name']),
-            'locations' => Location::query()->orderBy('name')->get(['id', 'name', 'parent_id']),
+            'locations' => app(\App\Policies\CmdbPolicy::class)->locationsForForm($request->user()),
             'departments' => Department::query()->orderBy('name')->get(['id', 'name', 'parent_id']),
             'fieldNames' => $fieldNames,
             'objects' => $objects,
@@ -116,6 +135,7 @@ class CmdbReportsController extends Controller
     {
         return [
             'type:id,name',
+            'responsible:id,first_name,last_name,display_name,username',
             'location:id,name',
             'sublocation:id,name,parent_id',
             'department:id,name',
@@ -134,6 +154,7 @@ class CmdbReportsController extends Controller
             trans('general.cmdb_report_item_id'),
             trans('general.cmdb_report_item_name'),
             trans('general.cmdb_report_type'),
+            trans('cmdb.operational_status'), trans('cmdb.criticality'), trans('cmdb.owner'),
             trans('general.cmdb_location'),
             trans('general.cmdb_sublocation'),
             trans('general.cmdb_department'),
@@ -157,6 +178,8 @@ class CmdbReportsController extends Controller
             (int) $object->id,
             (string) $object->name,
             (string) ($object->type?->name ?? ''),
+            trans('cmdb.'.($object->operational_status ?: 'unknown')), trans('cmdb.'.($object->criticality ?: 'unknown')),
+            (string) $object->responsible?->display_name,
             (string) ($object->location?->name ?? ''),
             (string) ($object->sublocation?->name ?? ''),
             (string) ($object->department?->name ?? ''),

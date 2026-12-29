@@ -202,6 +202,13 @@ class LicenseSeatsController extends Controller
                 $assignmentTouched = $licenseSeat->isDirty('assigned_to') || $licenseSeat->isDirty('asset_id');
                 $anythingTouched = $licenseSeat->isDirty();
 
+                if ($assignmentTouched && ($licenseSeat->assigned_to !== null || $licenseSeat->asset_id !== null)
+                    && $licenseSeat->transferReservedQuantity() > 0) {
+                    $errorResponse = response()->json(Helper::formatStandardApiResponse('error', null, trans('general.warehouse_transfer_item_reserved')));
+
+                    return;
+                }
+
                 if (! $anythingTouched) {
                     $updatedSeat = $licenseSeat;
 
@@ -260,7 +267,7 @@ class LicenseSeatsController extends Controller
                 }
 
                 $updatedSeat = $licenseSeat;
-            });
+            }, 3);
         } catch (MissingLogTarget $e) {
             // Loggable trait fell through its target check inside the transaction.
             // The transaction has already rolled back (DB::transaction rethrows on

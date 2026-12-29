@@ -8,11 +8,13 @@ use App\Models\Traits\Searchable;
 use App\Presenters\ActionlogPresenter;
 use App\Presenters\Presentable;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -213,6 +215,28 @@ class Actionlog extends SnipeModel
             ->whereKey($id)
             ->value('company_id');
 
+    }
+
+    /**
+     * Expand selected checkouts within the caller's recipient scope. A legacy
+     * timestamp must never absorb a separate request batch in the same second.
+     *
+     * @param  iterable<Actionlog>  $selected
+     */
+    public function scopeForLoadNotes(Builder $query, iterable $selected): Builder
+    {
+        $logs = collect($selected);
+        $links = DB::table('unrwa_asset_request_assets')->whereNotNull('batch_id')->whereNotNull('checkout_action_log_id');
+        $batches = (clone $links)->whereIn('checkout_action_log_id', $logs->pluck('id'))->pluck('batch_id', 'checkout_action_log_id');
+        $times = $logs->reject(fn (Actionlog $log) => $batches->has($log->id))->pluck('created_at')->unique();
+
+        return $query->where('action_type', 'checkout')->where(function (Builder $notes) use ($links, $batches, $times): void {
+            $notes->whereIn('id', (clone $links)->select('checkout_action_log_id')->whereIn('batch_id', $batches->unique()->values()));
+            if ($times->isNotEmpty()) {
+                $notes->orWhere(fn (Builder $legacy) => $legacy->whereIn('created_at', $times->values())
+                    ->whereNotIn('id', $links->select('checkout_action_log_id')));
+            }
+        });
     }
 
     /**

@@ -12,6 +12,21 @@
 
 {{-- Page content --}}
 @section('content')
+    <x-record-summary :title="$company->name" icon="company">
+        <x-slot:subtitle>
+            {{ trans('general.companies') }}
+        </x-slot:subtitle>
+        @can('view', \App\Models\User::class)
+            <div><small>{{ trans('general.users') }}</small><strong>{{ number_format($tabCounts['users']) }}</strong></div>
+        @endcan
+        @can('view', \App\Models\Asset::class)
+            <div><small>{{ trans('general.assets') }}</small><strong>{{ number_format($tabCounts['assets']) }}</strong></div>
+        @endcan
+        @can('view', \App\Models\License::class)
+            <div><small>{{ trans('general.licenses') }}</small><strong>{{ number_format($tabCounts['licenses']) }}</strong></div>
+        @endcan
+    </x-record-summary>
+
     <x-container columns="2">
         <x-page-column class="col-md-9 main-panel">
             <x-tabs>

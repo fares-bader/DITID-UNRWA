@@ -121,8 +121,6 @@
         $loadNoteNo = $isConsolidated
             ? $consolidatedReference
             : "ISD/" . date('y') . "/" . ($log->id ?? 'XX');
-        $loadNoteLink = $isConsolidated ? $consolidatedQrUrl : url()->current();
-        $loadNoteQrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=" . urlencode($loadNoteLink);
 
         $chunks = collect($allLogs)->chunk(5);
         $totalPages = $chunks->count();
@@ -148,7 +146,6 @@
                             LOAD NOTE
                         @endif
                     </div>
-                    <img src="{{ $loadNoteQrUrl }}" style="width: 55px; height: 55px;" alt="Load Note QR" />
                 </td>
                 <td style="width: 25%; text-align: right; vertical-align: top;">
                     <div style="font-weight:bold; margin-bottom: 5px;">Date: <span style="font-weight:normal; border-bottom:1px solid #ccc; padding: 0 5px;">{{ date('d M Y') }}</span></div>
@@ -256,11 +253,10 @@
             <thead>
                 <tr>
                     <th style="width: 5%;">#</th>
-                    <th style="width: 8%;">QR</th>
-                    <th style="width: 42%;">GOODS DESCRIPTION</th>
+                    <th style="width: 47%;">GOODS DESCRIPTION</th>
                     <th style="width: 8%;">UNIT</th>
                     <th style="width: 9%;">QTY</th>
-                    <th style="width: 28%;">CHECKOUT NOTES</th>
+                    <th style="width: 31%;">CHECKOUT NOTES</th>
                 </tr>
             </thead>
             <tbody>
@@ -283,32 +279,24 @@
 
                         $itemName = $item->name ?? 'Unknown Item';
                         $unit = 'EA';
-                        $routePrefix = 'hardware';
 
                         if ($singleLog->item_type === \App\Models\Asset::class) {
                             $itemName = $item->model->name ?? $item->name ?? 'Asset';
                         } elseif ($singleLog->item_type === \App\Models\Consumable::class) {
                             $itemName = $item->name ?? 'Consumable';
-                            $routePrefix = 'consumables';
                         } elseif ($singleLog->item_type === \App\Models\Accessory::class) {
                             $itemName = $item->name ?? 'Accessory';
-                            $routePrefix = 'accessories';
                         } elseif ($singleLog->item_type === \App\Models\License::class) {
                             $itemName = $item->name ?? 'License';
                             $unit = 'Lic';
-                            $routePrefix = 'licenses';
                         } elseif ($singleLog->item_type === \App\Models\Component::class) {
                             $itemName = $item->name ?? 'Component';
-                            $routePrefix = 'components';
                         }
 
-                        $itemLink = config('app.url') . "/" . $routePrefix . "/" . ($item->id ?? '');
-                        $itemQrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=60x60&data=" . urlencode($itemLink);
                         $rowCount++;
                     @endphp
                     <tr style="height: 65px;">
                         <td>{{ ($pageIndex * 5) + $loop->iteration }}</td>
-                        <td><img src="{{ $itemQrUrl }}" style="width: 45px; height: 45px;" alt="QR" /></td>
                         <td style="text-align: left; padding: 5px;">
                             <span style="font-weight: bold; font-size: 12px;">{{ $itemName }}</span>
                             <br>
@@ -348,12 +336,12 @@
 
                 @for($i = $rowCount; $i < 5; $i++)
                     <tr style="height: 65px;">
-                        <td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>
+                        <td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>
                     </tr>
                 @endfor
 
                 <tr style="background-color: #eee;">
-                    <td colspan="3" style="text-align: right; font-weight: bold; padding: 8px;">TOTAL&nbsp;</td>
+                    <td colspan="2" style="text-align: right; font-weight: bold; padding: 8px;">TOTAL&nbsp;</td>
                     <td colspan="3" style="font-weight: bold; font-size: 14px; text-align: left; padding-left: 10px;">{{ count($allLogs) }} items</td>
                 </tr>
             </tbody>

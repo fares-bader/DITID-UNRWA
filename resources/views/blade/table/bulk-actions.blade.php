@@ -11,7 +11,7 @@
     $selectId = Illuminate\Support\Str::camel($name) . 'Select';
 @endphp
 
-<div id="{{ $formId }}" style="min-width:400px" class="hidden-print">
+<div class="hidden-print table-bulk-wrapper">
     <form
             method="POST"
             action="{{ $action_route }}"
@@ -24,7 +24,7 @@
         {{-- sort/order only used on first-use before cookie is set --}}
         <input name="sort" type="hidden" value="{{ "{$model_name}.id" }}">
         <input name="order" type="hidden" value="asc">
-        <label for="bulk_actions">
+        <label for="{{ $selectId }}" class="sr-only">
             <span class="sr-only">
                 {{ trans('button.bulk_actions') }}
             </span>
@@ -33,8 +33,8 @@
             id="{{ $selectId }}"
             name="bulk_actions"
             class="form-control select2"
-            aria-label="bulk_actions"
-            style="min-width: 350px;"
+            aria-label="{{ trans('button.bulk_actions') }}"
+            style="width: 100%;"
             @if ($actions)
                 data-dynamic-actions="{{ json_encode($actions) }}"
                 data-placeholder="{{ trans('general.bulk_actions_selection_prompt') }}"

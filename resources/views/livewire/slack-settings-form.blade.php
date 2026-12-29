@@ -5,7 +5,7 @@
 @stop
 
 @section('header_right')
-<a href="{{ route('settings.index') }}" class="btn btn-primary"> {{ trans('general.back') }}</a>
+    <x-button.icon icon="back" :label="trans('general.back')" :href="route('settings.index')" class="btn-default" />
 @stop
 
 

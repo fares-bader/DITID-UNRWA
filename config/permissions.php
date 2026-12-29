@@ -542,6 +542,20 @@ return [
             'permission' => 'cmdb.delete',
             'display' => true,
         ],
+        ['permission' => 'cmdb.map.view', 'display' => true],
+        ['permission' => 'cmdb.racks.manage', 'display' => true],
+        ['permission' => 'cmdb.map.manage', 'display' => true],
+        ['permission' => 'cmdb.relationships', 'display' => true],
+        ['permission' => 'cmdb.types', 'display' => true],
+        ['permission' => 'cmdb.services', 'display' => true],
+        ['permission' => 'cmdb.incidents', 'display' => true],
+        ['permission' => 'cmdb.versions.restore', 'display' => true],
+        ['permission' => 'cmdb.status', 'display' => true],
+        ['permission' => 'cmdb.reports', 'display' => true],
+        ['permission' => 'cmdb.export', 'display' => true],
+    ],
+    'CMDB Global Access' => [
+        ['permission' => 'cmdb.locations.all', 'display' => true],
     ],
 
     'Maintenance Types' => [
@@ -563,6 +577,14 @@ return [
         ],
     ],
 
+    'Warehouse Stocktakes' => [
+        ['permission' => 'warehouse_stocktakes.view', 'display' => true],
+        ['permission' => 'warehouse_stocktakes.create', 'display' => true],
+        ['permission' => 'warehouse_stocktakes.count', 'display' => true],
+        ['permission' => 'warehouse_stocktakes.approve', 'display' => true],
+        ['permission' => 'warehouse_stocktakes.reconcile', 'display' => true],
+    ],
+
     'Inventory Dashboard' => [
         [
             'permission' => 'inventory_dashboard.view',
@@ -579,8 +601,10 @@ return [
 
     'Warehouse Transfers' => [
         ['permission' => 'warehouse_transfers.view', 'display' => true],
+        ['permission' => 'warehouse_transfers.view_all', 'display' => true],
         ['permission' => 'warehouse_transfers.create', 'display' => true],
         ['permission' => 'warehouse_transfers.approve', 'display' => true],
+        ['permission' => 'warehouse_transfers.reject', 'display' => true],
     ],
 
     'Check-in Receipts' => [

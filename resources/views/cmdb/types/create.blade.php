@@ -1,42 +1,40 @@
 @extends('layouts/default')
-@section('title', isset($type) ? 'Edit CMDB Object Type' : 'Create CMDB Object Type')
+@section('title', trans(isset($type) ? 'cmdb.type_edit' : 'cmdb.type_create'))
 
 @section('content')
 @push('css')
 <style>
     .cmdb-icon-dropdown { position:relative; max-width:420px; }
-    .cmdb-icon-trigger { display:flex; align-items:center; width:100%; min-height:38px; gap:9px; padding:7px 11px; color:#40566b; background:#fff; border:1px solid #cbd5df; border-radius:5px; text-align:left; }
+    .cmdb-icon-trigger { display:flex; align-items:center; width:100%; min-height:38px; gap:9px; padding:7px 11px; color:inherit; background:var(--paper); border:1px solid #cbd5df; border-radius:5px; text-align:start; }
     .cmdb-icon-trigger:hover,.cmdb-icon-trigger[aria-expanded="true"] { border-color:#2585ad; }
     .cmdb-icon-trigger:focus-visible { outline:3px solid #54a9d5; outline-offset:2px; }
     .cmdb-icon-trigger-preview { width:18px; color:#176b91; text-align:center; }
     .cmdb-icon-trigger-name { flex:1; font-weight:600; }
     .cmdb-icon-trigger-caret { color:#718096; font-size:11px; transition:transform .15s ease; }
     .cmdb-icon-trigger[aria-expanded="true"] .cmdb-icon-trigger-caret { transform:rotate(180deg); }
-    .cmdb-icon-menu { position:absolute; z-index:1050; top:calc(100% + 4px); left:0; right:0; max-height:250px; overflow-y:auto; padding:4px; background:#fff; border:1px solid #d6e0e8; border-radius:6px; box-shadow:0 8px 20px rgba(32,54,75,.16); opacity:0; visibility:hidden; transform:translateY(-4px); transition:opacity .14s ease,transform .14s ease,visibility .14s ease; }
+    .cmdb-icon-menu { position:absolute; z-index:1050; top:calc(100% + 4px); left:0; right:0; max-height:250px; overflow-y:auto; padding:4px; background:var(--paper); border:1px solid #d6e0e8; border-radius:6px; box-shadow:0 8px 20px rgba(32,54,75,.16); opacity:0; visibility:hidden; transform:translateY(-4px); transition:opacity .14s ease,transform .14s ease,visibility .14s ease; }
     .cmdb-icon-menu.is-open { opacity:1; visibility:visible; transform:translateY(0); }
-    .cmdb-icon-option { display:flex; align-items:center; width:100%; gap:10px; padding:7px 9px; color:#40566b; background:transparent; border:0; border-radius:4px; text-align:left; }
+    .cmdb-icon-option { display:flex; align-items:center; width:100%; gap:10px; padding:7px 9px; color:inherit; background:transparent; border:0; border-radius:4px; text-align:start; }
     .cmdb-icon-option:hover,.cmdb-icon-option:focus-visible { color:#124f7c; background:#eef7fb; outline:0; }
     .cmdb-icon-option[aria-selected="true"] { color:#124f7c; background:#e6f3f8; font-weight:600; }
     .cmdb-icon-option > i:first-child { width:18px; color:#176b91; text-align:center; }
-    .cmdb-icon-option-check { margin-left:auto; color:#16804a; visibility:hidden; }
+    .cmdb-icon-option-check { margin-inline-start:auto; color:#16804a; visibility:hidden; }
     .cmdb-icon-option[aria-selected="true"] .cmdb-icon-option-check { visibility:visible; }
     @media (prefers-reduced-motion: reduce) { .cmdb-icon-trigger-caret,.cmdb-icon-menu { transition:none; } }
 </style>
 @endpush
 
-<div class="row">
-    <div class="col-md-8 col-md-offset-2">
-        <div class="box box-primary">
-            <div class="box-header with-border">
-                <h3 class="box-title"><i class="fas fa-hammer"></i> {{ isset($type) ? 'Edit Schema: ' . $type->name : 'Build New CMDB Type' }}</h3>
-            </div>
-            
+<x-cmdb.workspace :title="trans(isset($type) ? 'cmdb.type_edit' : 'cmdb.type_create')" icon="sitemap">
+    <div class="cm-editor">
+        <div class="box">
+
             <form action="{{ isset($type) ? route('cmdb.types.update', $type->id) : route('cmdb.types.store') }}" method="POST">
                 @csrf
                 <div class="box-body">
+                    <h4 class="text-primary"><i class="fas fa-circle-info"></i> {{ trans('cmdb.identity_type') }}</h4>
                     @if($errors->any())
                         <div class="alert alert-danger" role="alert" aria-live="assertive">
-                            <p>Please correct the following errors:</p>
+                            <p>{{ trans('cmdb.errors') }}</p>
                             <ul>
                                 @foreach($errors->all() as $error)
                                     <li>{{ $error }}</li>
@@ -44,12 +42,12 @@
                             </ul>
                         </div>
                     @endif
-                    
+
                     <!-- Basic Info -->
                     <div class="row">
                         <div class="col-md-6 form-group {{ $errors->has('name') ? 'has-error' : '' }}">
-                            <label>Type Name<span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" name="name" placeholder="e.g. WAN Link, Server, Router" required value="{{ old('name', $type->name ?? '') }}">
+                            <label>{{ trans('cmdb.type_name') }}<span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="name" placeholder="{{ trans('cmdb.type_example') }}" required value="{{ old('name', $type->name ?? '') }}">
                             {!! $errors->first('name', '<span class="help-block">:message</span>') !!}
                         </div>
                         <div class="col-md-6 form-group {{ $errors->has('icon') ? 'has-error' : '' }}">
@@ -115,14 +113,15 @@
                             'selectedSubdepartment' => old('default_subdepartment_id', $type->default_subdepartment_id ?? ''),
                         ])
                         <div class="col-md-12 form-group">
-                            <label>Description</label>
-                            <textarea class="form-control" name="description" rows="2" placeholder="Brief description of this type...">{{ old('description', $type->description ?? '') }}</textarea>
+                            @can('cmdb.services')<label><input type="checkbox" name="is_service" value="1" @checked(old('is_service', $type->is_service ?? false))> {{ trans('cmdb.is_service') }}</label>@endcan
+                            <br><label>{{ trans('cmdb.description') }}</label>
+                            <textarea class="form-control" name="description" rows="2" placeholder="{{ trans('cmdb.description_help') }}">{{ old('description', $type->description ?? '') }}</textarea>
                         </div>
                     </div>
 
                     <hr>
-                    <h4 class="text-primary"><i class="fas fa-list"></i> Define Custom Fields</h4>
-                    <p class="text-muted">What data do you want to store for this object type? (e.g. IP Address, Subnet Mask, VLAN)</p>
+                    <h4 class="text-primary"><i class="fas fa-list"></i> {{ trans('cmdb.fields') }}</h4>
+                    <p class="text-muted">{{ trans('cmdb.fields_help') }}</p>
 
                     <!-- Dynamic Fields Container -->
                     <div id="dynamic-fields-container">
@@ -133,46 +132,46 @@
                                 $fields = [ ['name' => '', 'type' => 'text'] ];
                             }
                         @endphp
-                        
+
                         @foreach($fields as $index => $field)
                             @php
                                 $fName = is_array($field) ? $field['name'] : $field;
                                 $fType = is_array($field) ? ($field['type'] ?? 'text') : (old('field_type')[$index] ?? 'text');
                             @endphp
-                            <div class="row field-row" style="background: #f9f9f9; padding: 10px; border: 1px solid #ddd; margin-bottom: 10px;">
+                            <div class="row field-row">
                                 <div class="col-md-6 form-group" style="margin-bottom: 0;">
-                            <label for="field-name-{{ $index }}">Field Name</label>
-                            <input id="field-name-{{ $index }}" type="text" class="form-control" name="field_name[]" placeholder="e.g. IP Address" value="{{ $fName }}" required>
+                            <label for="field-name-{{ $index }}">{{ trans('cmdb.field_name') }}</label>
+                            <input id="field-name-{{ $index }}" type="text" class="form-control" name="field_name[]" placeholder="{{ trans('cmdb.field_example') }}" value="{{ $fName }}" required>
                                 </div>
                                 <div class="col-md-5 form-group" style="margin-bottom: 0;">
-                            <label for="field-type-{{ $index }}">Field Type</label>
+                            <label for="field-type-{{ $index }}">{{ trans('cmdb.field_type') }}</label>
                             <select id="field-type-{{ $index }}" class="form-control" name="field_type[]" required>
-                                        <option value="text" {{ $fType == 'text' ? 'selected' : '' }}>Text</option>
-                                        <option value="textarea" {{ $fType == 'textarea' ? 'selected' : '' }}>Textarea</option>
-                                        <option value="number" {{ $fType == 'number' ? 'selected' : '' }}>Number</option>
-                                        <option value="date" {{ $fType == 'date' ? 'selected' : '' }}>Date</option>
-                                        <option value="url" {{ $fType == 'url' ? 'selected' : '' }}>URL</option>
+                                        <option value="text" {{ $fType == 'text' ? 'selected' : '' }}>{{ trans('cmdb.text') }}</option>
+                                        <option value="textarea" {{ $fType == 'textarea' ? 'selected' : '' }}>{{ trans('cmdb.textarea') }}</option>
+                                        <option value="number" {{ $fType == 'number' ? 'selected' : '' }}>{{ trans('cmdb.number') }}</option>
+                                        <option value="date" {{ $fType == 'date' ? 'selected' : '' }}>{{ trans('cmdb.date') }}</option>
+                                        <option value="url" {{ $fType == 'url' ? 'selected' : '' }}>{{ trans('cmdb.url') }}</option>
                                     </select>
                                 </div>
                                 <div class="col-md-1 text-center" style="margin-top: 25px;">
-                                    <button type="button" class="btn btn-danger btn-sm remove-field-btn" style="{{ $loop->first && count($fields) == 1 ? 'display:none;' : '' }}" title="Remove Field" aria-label="Remove field {{ $index + 1 }}"><i class="fas fa-times" aria-hidden="true"></i></button>
+                                    <button type="button" class="btn btn-danger btn-sm remove-field-btn" style="{{ $loop->first && count($fields) == 1 ? 'display:none;' : '' }}" title="{{ trans('cmdb.remove_field') }}" aria-label="{{ trans('cmdb.remove_field') }} {{ $index + 1 }}"><i class="fas fa-times" aria-hidden="true"></i></button>
                                 </div>
                             </div>
                         @endforeach
                     </div>
 
-                    <button type="button" id="add-field-btn" class="btn btn-success btn-sm"><i class="fas fa-plus"></i> Add Another Field</button>
+                    <button type="button" id="add-field-btn" class="btn btn-success btn-sm"><i class="fas fa-plus"></i> {{ trans('cmdb.add_field') }}</button>
 
                 </div>
-                
+
                 <div class="box-footer text-right">
-                    <a href="{{ route('cmdb.types.index') }}" class="btn btn-default">Cancel</a>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Type Schema</button>
+                    <a href="{{ route('cmdb.types.index') }}" class="btn btn-default">{{ trans('general.cancel') }}</a>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> {{ trans('general.save') }}</button>
                 </div>
             </form>
         </div>
     </div>
-</div>
+</x-cmdb.workspace>
 @endsection
 
 @section('moar_scripts')
@@ -299,31 +298,30 @@
             });
         }
 
-        // Add new field row
+        var nextFieldIndex = $('.field-row').length;
         $('#add-field-btn').click(function() {
             var $firstRow = $('.field-row').first();
             var $clone = $firstRow.clone();
-            var newIndex = $('.field-row').length;
+            var newIndex = nextFieldIndex++;
 
             $clone.find('input[name="field_name[]"]').attr('id', 'field-name-' + newIndex).prev('label').attr('for', 'field-name-' + newIndex);
             $clone.find('select[name="field_type[]"]').attr('id', 'field-type-' + newIndex).prev('label').attr('for', 'field-type-' + newIndex);
-            $clone.find('.remove-field-btn').attr('aria-label', 'Remove field ' + (newIndex + 1));
-            
+            $clone.find('.remove-field-btn').attr('aria-label', @json(trans('cmdb.remove_field')) + ' ' + (newIndex + 1));
+
             $clone.find('input[type="text"]').val('');
             $clone.find('select').val('text');
-            
+
             $('#dynamic-fields-container').append($clone);
             updateRemoveButtons();
         });
 
-        // Remove field row
         $(document).on('click', '.remove-field-btn', function() {
             if ($('.field-row').length > 1) {
                 $(this).closest('.field-row').remove();
                 updateRemoveButtons();
             }
         });
-        
+
         updateRemoveButtons();
     });
 </script>

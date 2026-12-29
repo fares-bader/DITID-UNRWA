@@ -84,19 +84,21 @@ class IconHelper
                 return 'fas fa-object-group';
             case 'assets':
             case 'asset':
+                return 'fas fa-laptop';
+            case 'barcode':
                 return 'fas fa-barcode';
             case 'accessories':
             case 'accessory':
                 return 'far fa-keyboard';
             case 'components':
             case 'component':
-                return 'far fa-hdd';
+                return 'fas fa-microchip';
             case 'consumables':
             case 'consumable':
                 return 'fas fa-tint';
             case 'licenses':
             case 'license':
-                return 'far fa-save';
+                return 'fas fa-key';
             case 'requests':
             case 'requestable':
             case 'request':

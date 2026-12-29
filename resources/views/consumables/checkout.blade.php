@@ -32,6 +32,7 @@
 
             <x-form.static :label="trans('admin/components/general.remaining')">{{ $consumable->numRemaining() }}</x-form.static>
 
+            <h3 class="workspace-section-title"><i class="fas fa-user-check" aria-hidden="true"></i>{{ trans('general.workspace_assignment') }}</h3>
             <x-input.user-select
                 :label="trans('general.select_user')"
                 name="assigned_to"

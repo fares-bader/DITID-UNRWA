@@ -75,9 +75,15 @@
             @foreach($allLogs as $index => $singleLog)
             <tr>
                 <td>{{ $index + 1 }}</td>
-                <td style="text-align: left;">{{ $singleLog->item?->model?->name ?? 'Asset' }}</td>
-                <td>{{ $singleLog->item?->asset_tag ?? '-' }}</td>
-                <td>{{ $singleLog->item?->serial ?? '-' }}</td>
+                @if($singleLog->item_type === \App\Models\Asset::class)
+                    <td style="text-align: left;">{{ $singleLog->item?->model?->name ?? $singleLog->item?->name ?? trans('general.asset') }}</td>
+                    <td>{{ $singleLog->item?->asset_tag ?? '-' }}</td>
+                    <td>{{ $singleLog->item?->serial ?? '-' }}</td>
+                @else
+                    <td style="text-align: left;">{{ $singleLog->item?->name ?? class_basename($singleLog->item_type) }}</td>
+                    <td>-</td>
+                    <td>{{ $singleLog->item_type === \App\Models\Component::class ? ($singleLog->item?->serial ?? '-') : '-' }}</td>
+                @endif
             </tr>
             @endforeach
             <tr style="background-color: #f9f9f9; -webkit-print-color-adjust: exact;">

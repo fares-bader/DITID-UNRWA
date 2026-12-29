@@ -33,7 +33,7 @@ class MaintenanceReportTest extends TestCase
 
     public function test_export_returns_csv()
     {
-        $this->actingAs(User::factory()->canViewReports()->create())
+        $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->assertHeader('content-type', 'text/csv; charset=utf-8');
@@ -51,7 +51,7 @@ class MaintenanceReportTest extends TestCase
             'completed_at' => '2021-01-10 12:00:00',
         ]);
 
-        $content = $this->actingAs(User::factory()->canViewReports()->create())
+        $content = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->streamedContent();
@@ -69,7 +69,7 @@ class MaintenanceReportTest extends TestCase
         $type = MaintenanceType::factory()->create(['name' => 'Firmware-Upgrade-Test']);
         Maintenance::factory()->create(['maintenance_type_id' => $type->id]);
 
-        $content = $this->actingAs(User::factory()->canViewReports()->create())
+        $content = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->streamedContent();
@@ -90,7 +90,7 @@ class MaintenanceReportTest extends TestCase
             'completed_by' => $completer->id,
         ]);
 
-        $content = $this->actingAs(User::factory()->canViewReports()->create())
+        $content = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->streamedContent();
@@ -113,7 +113,7 @@ class MaintenanceReportTest extends TestCase
             'supplier_id' => null,
         ]);
 
-        $content = $this->actingAs(User::factory()->canViewReports()->create())
+        $content = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->streamedContent();
@@ -126,7 +126,7 @@ class MaintenanceReportTest extends TestCase
         $supplier = Supplier::factory()->create(['name' => 'Contoso-Repairs-Inc']);
         Maintenance::factory()->create(['supplier_id' => $supplier->id]);
 
-        $content = $this->actingAs(User::factory()->canViewReports()->create())
+        $content = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->streamedContent();
@@ -146,7 +146,7 @@ class MaintenanceReportTest extends TestCase
             'expected_completion_date' => '2021-01-31 00:00:00',
         ]);
 
-        $content = $this->actingAs(User::factory()->canViewReports()->create())
+        $content = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->streamedContent();
@@ -163,7 +163,7 @@ class MaintenanceReportTest extends TestCase
             'notes' => 'A distinctive-note-blob-1729',
         ]);
 
-        $content = $this->actingAs(User::factory()->canViewReports()->create())
+        $content = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->streamedContent();
@@ -175,7 +175,7 @@ class MaintenanceReportTest extends TestCase
     {
         Maintenance::factory()->count(3)->create();
 
-        $content = $this->actingAs(User::factory()->canViewReports()->create())
+        $content = $this->actingAs(User::factory()->canExportReports()->create())
             ->get(route('reports/export/maintenances'))
             ->assertOk()
             ->streamedContent();

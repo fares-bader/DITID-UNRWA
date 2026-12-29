@@ -7,6 +7,7 @@
 
 {{-- Account page content --}}
 @section('content')
+    @include('partials.account-navigation')
 
 
 <x-container class="col-md-6 col-md-offset-3">

@@ -43,7 +43,11 @@ class SecurityHeaders
 
         $feature_policy[] = "accelerometer 'none'";
         $feature_policy[] = "autoplay 'none'";
-        $feature_policy[] = "camera 'none'";
+        $fieldCount = $request->routeIs('warehouse-stocktakes.mobile');
+        $feature_policy[] = $fieldCount ? "camera 'self'" : "camera 'none'";
+        if ($fieldCount) {
+            $response->headers->set('Permissions-Policy', 'camera=(self), microphone=()');
+        }
         $feature_policy[] = "display-capture 'none'";
         $feature_policy[] = "document-domain 'none'";
         $feature_policy[] = "encrypted-media 'none'";
@@ -92,6 +96,9 @@ class SecurityHeaders
 
             if (config('filesystems.disks.public.driver') == 's3') {
                 $csp_policy[] = "img-src 'self' data:  ".config('filesystems.disks.public.url');
+            }
+            if ($fieldCount) {
+                $csp_policy[] = "media-src 'self' blob:";
             }
             $csp_policy = implode(';', $csp_policy);
 

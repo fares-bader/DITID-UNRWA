@@ -2,17 +2,15 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
 use App\Models\WarehouseTransfer;
+use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
 class WarehouseTransferRequested extends Notification
 {
     use Queueable;
 
-    public function __construct(public WarehouseTransfer $transfer)
-    {
-    }
+    public function __construct(public WarehouseTransfer $transfer) {}
 
     public function via(object $notifiable): array
     {
@@ -29,7 +27,7 @@ class WarehouseTransferRequested extends Notification
                 'source' => $this->transfer->sourceLocation?->name ?? '',
                 'destination' => $this->transfer->destinationLocation?->name ?? '',
             ]),
-            'url' => route('warehouse-transfers.index'),
+            'url' => route('warehouse-transfers.show', $this->transfer),
         ];
     }
 }

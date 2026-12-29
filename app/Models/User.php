@@ -1192,9 +1192,55 @@ class User extends SnipeModel implements AuthenticatableContract, AuthorizableCo
         return $this->hasMany(Location::class, 'manager_id');
     }
 
+    public function cmdbLocations(): BelongsToMany
+    {
+        return $this->belongsToMany(Location::class, 'cmdb_location_user', 'user_id', 'location_id')->withTimestamps();
+    }
+
+    /** @param list<int|string> $ids */
+    public function syncCmdbLocations(array $ids): void
+    {
+        DB::transaction(function () use ($ids): void {
+            static::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $old = $this->cmdbLocations()->pluck('locations.id')->sort()->values()->all();
+            $new = Location::whereKey($ids)->orderBy('id')->pluck('id')->all();
+            abort_unless(count($new) === count($ids), 403);
+            $this->cmdbLocations()->sync($new);
+            request()->attributes->remove('cmdb.locations.'.$this->id);
+            if ($old !== $new) {
+                $log = new Actionlog;
+                $log->item_type = static::class;
+                $log->item_id = $this->id;
+                $log->created_by = auth()->id();
+                $log->log_meta = json_encode(['cmdb_location_ids' => ['old' => $old, 'new' => $new]]);
+                $log->logaction('update');
+            }
+        });
+    }
+
     public function inventoryDashboardWarehouseGrants(): BelongsToMany
     {
         return $this->belongsToMany(Location::class, 'inventory_dashboard_warehouse_user', 'user_id', 'location_id')->withTimestamps();
+    }
+
+    /** @param list<int|string> $warehouseIds */
+    public function syncInventoryWarehousesWithLogging(array $warehouseIds): void
+    {
+        DB::transaction(function () use ($warehouseIds): void {
+            static::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $old = $this->inventoryDashboardWarehouseGrants()->orderBy('locations.id')->pluck('locations.id')->map(fn ($id): int => (int) $id)->all();
+            $this->inventoryDashboardWarehouseGrants()->sync($warehouseIds);
+            $new = $this->inventoryDashboardWarehouseGrants()->orderBy('locations.id')->pluck('locations.id')->map(fn ($id): int => (int) $id)->all();
+            if ($old === $new) {
+                return;
+            }
+            $log = new Actionlog;
+            $log->item_type = static::class;
+            $log->item_id = $this->id;
+            $log->created_by = auth()->id();
+            $log->log_meta = json_encode(['inventory_warehouse_ids' => ['old' => $old, 'new' => $new]]);
+            $log->logaction('update');
+        });
     }
 
     public function inventoryDashboardWarehouses(): Builder

@@ -243,12 +243,13 @@ class PermissionsFormPreCheckTest extends TestCase
         $this->assertSame(-1, $savedPermissions['imports.categories']);
     }
 
-    public function test_sensitive_print_routes_and_inventory_dashboard_require_their_permissions()
+    public function test_sensitive_print_routes_and_inventory_dashboard_require_their_permissions(): void
     {
+        $user = User::factory()->create();
+
         $this->get(route('hardware.loadnote', 1))
             ->assertRedirect(route('login'));
 
-        $user = User::factory()->create();
         $this->actingAs($user)
             ->get(route('hardware.loadnote', 1))
             ->assertForbidden();
@@ -260,5 +261,15 @@ class PermissionsFormPreCheckTest extends TestCase
         $this->actingAs($user)
             ->get(route('inventory.dashboard'))
             ->assertForbidden();
+    }
+
+    public function test_administrators_can_open_the_inventory_dashboard_from_home(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('href="'.route('inventory.dashboard').'"', false);
+
+        $this->get(route('inventory.dashboard'))->assertOk();
     }
 }

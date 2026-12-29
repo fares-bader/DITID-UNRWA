@@ -4,11 +4,59 @@ namespace Tests\Feature\Account;
 
 use App\Models\Actionlog;
 use App\Models\Asset;
+use App\Models\CheckoutAcceptance;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
 class GetStoredEulaTest extends TestCase
 {
+    public function test_download_reformats_legacy_agreements_and_preserves_the_original(): void
+    {
+        Storage::fake();
+        $filename = 'legacy.pdf';
+        $path = 'private_uploads/eula-pdfs/'.$filename;
+        $original = '%PDF-1.7 <rdf:li xml:lang="x-default">Asset Acceptance: TAG-123</rdf:li>';
+        Storage::put($path, $original);
+        $acceptance = CheckoutAcceptance::factory()->accepted()->create([
+            'stored_eula_file' => $filename,
+            'stored_eula' => '<p>Terms at acceptance</p>',
+            'note' => 'Recorded at acceptance',
+            'signature_filename' => '',
+        ]);
+        $log = Actionlog::factory()->create([
+            'action_type' => 'accepted', 'item_type' => Asset::class, 'item_id' => $acceptance->checkoutable_id,
+            'target_type' => User::class, 'target_id' => $acceptance->assigned_to_id,
+            'accept_signature' => '', 'filename' => $filename, 'created_by' => $acceptance->assigned_to_id,
+        ]);
+        $url = route('profile.storedeula.download', $filename);
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+        $this->get($url.'?original=1')->assertForbidden();
+        $this->actingAs($acceptance->assignedTo);
+        $copy = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertDownload('agreement-'.$log->id.'.pdf');
+        $this->assertStringStartsWith('%PDF-', $copy->getContent());
+        $this->assertStringContainsString(trans('portal.agreement').' #'.$acceptance->id, $copy->getContent());
+        $this->assertSame($original, Storage::get($path));
+        $archive = $this->get($url.'?original=1')->assertDownload($filename);
+        $this->assertSame($original, file_get_contents($archive->getFile()->getPathname()));
+        $this->actingAs(User::factory()->superuser()->create())
+            ->get(route('log.storedeula.download', ['filename' => $filename, 'inline' => 'true']))
+            ->assertOk()->assertHeader('Content-Disposition', 'inline; filename="agreement-'.$log->id.'.pdf"');
+
+        $acceptance->signature_filename = 'missing.png';
+        $acceptance->save();
+        $log->accept_signature = 'missing.png';
+        $log->save();
+        $this->assertInstanceOf(BinaryFileResponse::class, $this->get($url)->assertDownload($filename)->baseResponse);
+        $acceptance->signature_filename = '';
+        $acceptance->save();
+        $log->accept_signature = '';
+        $log->save();
+        Storage::put($path, '%PDF-1.7 already formatted');
+        $this->get($url)->assertDownload($filename);
+    }
+
     public function test_requires_authentication(): void
     {
         // Give the setup middleware a user so it doesn't short-circuit

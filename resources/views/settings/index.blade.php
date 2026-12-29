@@ -14,10 +14,10 @@
   <div class="pull-right">
 
 
-    <form onsubmit="return false;" role="search" aria-label="Admin Options" id="setting-search">
+    <form onsubmit="return false;" role="search" aria-label="{{ trans('general.admin') }}" id="setting-search">
       <div class="btn-group">
-        <input id="searchinput" name="search" type="search" class="search form-control" placeholder="{{ trans('admin/settings/general.filter_by_keyword') }}" aria-label="keyword search">
-        <span id="searchclear" class="fas fa-times" aria-hidden="true"></span>
+        <input id="searchinput" name="search" type="search" class="search form-control" placeholder="{{ trans('admin/settings/general.filter_by_keyword') }}" aria-label="{{ trans('admin/settings/general.filter_by_keyword') }}">
+        <button type="button" id="searchclear" aria-label="{{ trans('general.clear_selection') }}"><i class="fas fa-times" aria-hidden="true"></i></button>
         <button type="submit" disabled style="display: none" aria-hidden="true"></button>
       </div>
     </form>
@@ -41,20 +41,22 @@
     }
     #searchclear {
       position: absolute;
-      right: 5px;
+      inset-inline-end: 5px;
       top: 0;
       bottom: 0;
-      height: 14px;
+      border:0;
+      background:transparent;
+      height: 28px;
       margin: auto;
       font-size: 14px;
       cursor: pointer;
-      color: #ccc;
+      color:var(--work-muted);
     }
   </style>
 
   <div class="row">
     <!-- search filter list -->
-    <div class="list clearfix">
+    <div class="list clearfix settings-grid">
 
         <div class="col-md-4 col-lg-3 col-sm-6 col-xl-1">
           <div class="admin box box-default">
@@ -165,11 +167,11 @@
                 <a href="{{ route('settings.sharepoint.index') }}" class="settings_button">
                   <i class="fab fa-microsoft fa-4x" style="color: #0078d4;"></i>
                   <br><br>
-                  <span class="name">SharePoint API</span>
+                  <span class="name">{{ trans('admin/settings/sharepoint.title') }}</span>
                   <span class="keywords" aria-hidden="true" style="display:none">sharepoint microsoft graph api</span>
                 </a>
               </h5>
-              <p class="index-block">Configure Microsoft Graph API for Signed Load Notes</p>
+              <p class="index-block">{{ trans('general.note_settings_help') }}</p>
             </div>
           </div>
         </div>
@@ -533,7 +535,7 @@
   var settingList = new List('setting-list', options);
 
   $("#searchclear").click(function(){
-    $("#searchinput").val('');
+    $("#searchinput").val('').focus();
     settingList.search();
   });
 

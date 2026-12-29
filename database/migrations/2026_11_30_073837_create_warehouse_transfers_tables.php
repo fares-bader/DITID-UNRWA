@@ -26,12 +26,13 @@ return new class extends Migration
         });
 
         DB::table('license_seats')
-            ->join('licenses', 'licenses.id', '=', 'license_seats.license_id')
             ->whereNull('license_seats.location_id')
             ->whereNull('license_seats.assigned_to')
             ->whereNull('license_seats.asset_id')
-            ->whereNotNull('licenses.location_id')
-            ->update(['license_seats.location_id' => DB::raw('licenses.location_id')]);
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('licenses')
+                ->whereColumn('licenses.id', 'license_seats.license_id')->whereNotNull('licenses.location_id'))
+            ->update(['location_id' => DB::table('licenses')->select('location_id')
+                ->whereColumn('licenses.id', 'license_seats.license_id')]);
 
         Schema::create('warehouse_transfers', function (Blueprint $table) {
             $table->increments('id');

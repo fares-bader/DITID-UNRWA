@@ -7,7 +7,7 @@
 @stop
 
 @section('header_right')
-    <a href="{{ URL::previous() }}" class="btn btn-primary pull-right">{{ trans('general.back') }}</a>
+    <x-button.icon icon="back" :label="trans('general.back')" :href="URL::previous()" class="btn-default" />
 @stop
 
 {{-- Page content --}}
@@ -23,6 +23,7 @@
                 <x-form.static :label="trans('admin/hardware/form.name')">{{ $accessory->name }}</x-form.static>
             @endif
 
+            <h3 class="workspace-section-title"><i class="fas fa-arrow-rotate-left" aria-hidden="true"></i>{{ trans('general.workspace_return') }}</h3>
             <x-form.row
                 :label="trans('admin/hardware/form.notes')"
                 :item="$accessory"

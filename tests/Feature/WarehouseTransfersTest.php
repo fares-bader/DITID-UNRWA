@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Accessory;
 use App\Models\AccessoryCheckout;
+use App\Models\Actionlog;
 use App\Models\Asset;
 use App\Models\Component;
 use App\Models\Consumable;
@@ -141,7 +142,8 @@ class WarehouseTransfersTest extends TestCase
 
         $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', $params))->assertForbidden();
         $this->actingAs(User::factory()->create())->getJson(route('warehouse-transfers.inventory', $params))->assertForbidden();
-        $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', array_merge($params, ['type' => 'users'])))->assertUnprocessable();
+        $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', array_merge($params, ['type' => 'users'])))
+            ->assertOk()->assertStatusMessageIs('error')->assertJsonStructure(['messages' => ['type']]);
     }
 
     public function test_inventory_subtracts_checkouts_and_pending_reservations(): void
@@ -168,7 +170,6 @@ class WarehouseTransfersTest extends TestCase
         $manager = User::factory()->create();
         $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
         $license = License::factory()->create(['location_id' => $source->id, 'seats' => 4]);
-        LicenseSeat::factory()->count(4)->create(['license_id' => $license->id, 'location_id' => $source->id]);
         $seats = $license->licenseseats()->orderBy('id')->get();
         $this->assertCount(4, $seats);
         foreach ($seats as $seat) {
@@ -243,7 +244,6 @@ class WarehouseTransfersTest extends TestCase
         $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
         $destination = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
         $license = License::factory()->create(['location_id' => $source->id, 'seats' => 3]);
-        LicenseSeat::factory()->count(3)->create(['license_id' => $license->id, 'location_id' => $source->id]);
 
         $this->actingAs($manager)->post(route('warehouse-transfers.store'), [
             'source_location_id' => $source->id,
@@ -314,6 +314,8 @@ class WarehouseTransfersTest extends TestCase
         );
 
         $indexResponse
+            ->assertSee('aria-label="'.trans('general.warehouse_transfer_details').' #'.$transfer->id.'"', false)
+            ->assertSee('href="'.route('warehouse-transfers.show', $transfer).'"', false)
             ->assertSee(trans('general.warehouse_transfer_sent_by'))
             ->assertSee(trans('general.warehouse_transfer_approved_by'))
             ->assertSee('Warehouse Sender')
@@ -334,6 +336,70 @@ class WarehouseTransfersTest extends TestCase
         $this->actingAs($unrelatedUser)
             ->get(route('warehouse-transfers.show', $transfer))
             ->assertForbidden();
+    }
+
+    public function test_view_permission_only_exposes_transfers_related_to_the_user(): void
+    {
+        $viewer = User::factory()->create([
+            'permissions' => json_encode(['warehouse_transfers.view' => 1]),
+        ]);
+        $allowed = Location::factory()->create(['is_warehouse' => true]);
+        $viewer->inventoryDashboardWarehouseGrants()->sync([$allowed->id]);
+        $sourceManager = User::factory()->create();
+        $destinationManager = User::factory()->create();
+        $source = Location::factory()->create([
+            'name' => 'Restricted source warehouse',
+            'is_warehouse' => true,
+            'manager_id' => $sourceManager->id,
+        ]);
+        $destination = Location::factory()->create([
+            'name' => 'Restricted destination warehouse',
+            'is_warehouse' => true,
+            'manager_id' => $destinationManager->id,
+        ]);
+        $restricted = WarehouseTransfer::factory()->create([
+            'source_location_id' => $source->id,
+            'destination_location_id' => $destination->id,
+            'requested_by' => $sourceManager->id,
+        ]);
+
+        $this->actingAs($viewer)
+            ->get(route('warehouse-transfers.index'))
+            ->assertOk()
+            ->assertDontSee($source->name)
+            ->assertDontSee($destination->name);
+
+        $this->get(route('warehouse-transfers.show', $restricted))->assertForbidden();
+    }
+
+    public function test_view_all_permission_exposes_all_transfers(): void
+    {
+        $viewer = User::factory()->create([
+            'permissions' => json_encode([
+                'warehouse_transfers.view' => 1,
+                'warehouse_transfers.view_all' => 1,
+            ]),
+        ]);
+        $source = Location::factory()->create([
+            'name' => 'Auditor source warehouse',
+            'is_warehouse' => true,
+            'manager_id' => User::factory()->create()->id,
+        ]);
+        $destination = Location::factory()->create([
+            'name' => 'Auditor destination warehouse',
+            'is_warehouse' => true,
+            'manager_id' => User::factory()->create()->id,
+        ]);
+        WarehouseTransfer::factory()->create([
+            'source_location_id' => $source->id,
+            'destination_location_id' => $destination->id,
+        ]);
+
+        $this->actingAs($viewer)
+            ->get(route('warehouse-transfers.index'))
+            ->assertOk()
+            ->assertSee($source->name)
+            ->assertSee($destination->name);
     }
 
     public function test_same_warehouse_manager_transfer_is_approved_automatically(): void
@@ -357,6 +423,71 @@ class WarehouseTransfersTest extends TestCase
             'destination_location_id' => $destination->id,
             'status' => WarehouseTransfer::STATUS_APPROVED,
         ]);
+    }
+
+    public function test_staff_actions_require_both_permission_and_an_individual_warehouse_grant(): void
+    {
+        $staff = User::factory()->create(['permissions' => json_encode([
+            'warehouse_transfers.view' => 1, 'warehouse_transfers.create' => 1,
+            'warehouse_transfers.approve' => 1,
+        ])]);
+        $source = Location::factory()->create(['is_warehouse' => true]);
+        $destination = Location::factory()->create(['is_warehouse' => true]);
+        $unrelated = Location::factory()->create(['is_warehouse' => true]);
+        $staff->inventoryDashboardWarehouseGrants()->sync([$source->id, $destination->id]);
+        $asset = Asset::factory()->create(['location_id' => $source->id]);
+
+        $this->actingAs($staff)->getJson(route('warehouse-transfers.inventory', [
+            'source_location_id' => $unrelated->id, 'type' => 'assets',
+        ]))->assertForbidden();
+        $this->post(route('warehouse-transfers.store'), [
+            'source_location_id' => $source->id, 'destination_location_id' => $destination->id,
+            'asset_ids' => [$asset->id],
+        ])->assertRedirect(route('warehouse-transfers.index'));
+        $transfer = WarehouseTransfer::latest('id')->firstOrFail();
+        $this->assertSame(WarehouseTransfer::STATUS_PENDING, $transfer->status);
+        $this->post(route('warehouse-transfers.reject', $transfer))->assertForbidden();
+        $this->post(route('warehouse-transfers.approve', $transfer))->assertRedirect();
+        $this->assertSame($destination->id, (int) $asset->fresh()->location_id);
+        $this->post(route('warehouse-transfers.approve', $transfer))->assertUnprocessable();
+        $logs = Actionlog::where('item_type', Location::class)->where('item_id', $source->id)
+            ->where('log_meta', 'like', '%warehouse_transfer_id%')->get();
+        $this->assertCount(2, $logs);
+        $this->assertSame($staff->id, (int) $logs->last()->created_by);
+        $this->assertSame('approved', json_decode($logs->last()->log_meta, true)['status']['new']);
+    }
+
+    public function test_parent_manager_cannot_view_or_transfer_inventory_of_a_nested_warehouse(): void
+    {
+        $manager = User::factory()->create();
+        $parent = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $nested = Location::factory()->create(['is_warehouse' => true, 'parent_id' => $parent->id]);
+        $shelf = Location::factory()->create(['parent_id' => $nested->id]);
+        $destination = Location::factory()->create(['is_warehouse' => true]);
+        $asset = Asset::factory()->create(['location_id' => $shelf->id]);
+
+        $this->actingAs($manager)->getJson(route('warehouse-transfers.inventory', [
+            'source_location_id' => $parent->id, 'type' => 'assets',
+        ]))->assertOk()->assertJsonCount(0, 'results');
+        $this->from(route('warehouse-transfers.create'))->post(route('warehouse-transfers.store'), [
+            'source_location_id' => $parent->id, 'destination_location_id' => $destination->id,
+            'asset_ids' => [$asset->id],
+        ])->assertSessionHasErrors('asset_ids');
+        $this->assertDatabaseCount('warehouse_transfers', 0);
+    }
+
+    public function test_source_manager_and_global_viewer_cannot_review_another_managers_transfer(): void
+    {
+        $manager = User::factory()->create();
+        $source = Location::factory()->create(['is_warehouse' => true, 'manager_id' => $manager->id]);
+        $destination = Location::factory()->create(['is_warehouse' => true, 'manager_id' => User::factory()->create()->id]);
+        $transfer = WarehouseTransfer::factory()->create(['source_location_id' => $source->id, 'destination_location_id' => $destination->id]);
+        $viewer = User::factory()->create(['permissions' => json_encode(['warehouse_transfers.view_all' => 1])]);
+        foreach ([$manager, $viewer] as $user) {
+            $this->actingAs($user)->post(route('warehouse-transfers.approve', $transfer))->assertForbidden();
+            $this->post(route('warehouse-transfers.reject', $transfer))->assertForbidden();
+        }
+        $this->assertSame(WarehouseTransfer::STATUS_PENDING, $transfer->fresh()->status);
     }
 
     public function test_different_destination_manager_must_approve_before_inventory_moves(): void

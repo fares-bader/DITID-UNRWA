@@ -22,6 +22,7 @@
                     {{ trans('admin/hardware/general.bulk_audit') }}
                 </x-slot:header>
 
+                <x-selection-count />
                 <x-input.asset-select
                     :label="trans('general.assets')"
                     name="selected_assets"

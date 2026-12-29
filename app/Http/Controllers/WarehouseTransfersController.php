@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Transformers\WarehouseTransferInventoryTransformer;
 use App\Models\Accessory;
+use App\Models\Actionlog;
 use App\Models\Asset;
-use App\Models\Component;
 use App\Models\CompanyableChildScope;
 use App\Models\CompanyableScope;
+use App\Models\Component;
 use App\Models\Consumable;
 use App\Models\CustomField;
 use App\Models\License;
@@ -15,7 +16,9 @@ use App\Models\LicenseSeat;
 use App\Models\Location;
 use App\Models\WarehouseTransfer;
 use App\Models\WarehouseTransferItem;
+use App\Notifications\AccountUpdate;
 use App\Notifications\WarehouseTransferRequested;
+use App\Policies\WarehouseTransferPolicy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -32,15 +35,13 @@ class WarehouseTransfersController extends Controller
     {
         $this->authorize('warehouse_transfers.view');
         $user = auth()->user();
+        $canViewAll = $user->can('warehouse_transfers.view_all');
+        $warehouseIds = app(WarehouseTransferPolicy::class)->warehouseIds($user);
         $incoming = WarehouseTransfer::with(['sourceLocation', 'destinationLocation', 'requester', 'approver'])
-            ->when(! $user->hasAccess('admin') && ! $user->hasAccess('warehouse_transfers.view'), fn ($query) => $query->whereHas('destinationLocation', fn ($location) => $location->where('manager_id', $user->id)))
+            ->when(! $canViewAll, fn ($query) => $query->whereIn('destination_location_id', $warehouseIds))
             ->latest()->get();
-        $user->unreadNotifications()->where('type', WarehouseTransferRequested::class)->get()->each->markAsRead();
         $outgoing = WarehouseTransfer::with(['sourceLocation', 'destinationLocation', 'requester', 'approver'])
-            ->when(! $user->hasAccess('admin') && ! $user->hasAccess('warehouse_transfers.view'), fn ($query) => $query->where(function ($query) use ($user) {
-                $query->where('requested_by', $user->id)
-                    ->orWhereHas('sourceLocation', fn ($location) => $location->where('manager_id', $user->id));
-            }))
+            ->when(! $canViewAll, fn ($query) => $query->whereIn('source_location_id', $warehouseIds))
             ->latest()->get();
 
         return view('warehouse-transfers.index', compact('incoming', 'outgoing'));
@@ -52,9 +53,9 @@ class WarehouseTransfersController extends Controller
         $user = auth()->user();
         $sourceWarehouses = Location::withoutGlobalScope(new CompanyableScope)
             ->where('is_warehouse', true)
-            ->when(! $user->hasAccess('admin'), fn ($query) => $query->where('manager_id', $user->id))
+            ->when(! $user->hasAccess('admin'), fn ($query) => $query->whereIn('id', app(WarehouseTransferPolicy::class)->warehouseIds($user)))
             ->orderBy('name')
-            ->get();
+            ->get()->filter(fn (Location $warehouse): bool => $user->can('warehouse_transfers.create', $warehouse));
         $warehouses = Location::withoutGlobalScope(new CompanyableScope)
             ->where('is_warehouse', true)
             ->orderBy('name')
@@ -89,7 +90,7 @@ class WarehouseTransfersController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $source = Location::withoutGlobalScope(new CompanyableScope)->findOrFail($data['source_location_id']);
-        abort_unless(auth()->user()->hasAccess('admin') || (int) $source->manager_id === (int) auth()->id(), 403);
+        $this->authorize('warehouse_transfers.create', $source);
         abort_unless($source->is_warehouse, 422, trans('general.warehouse_transfer_location_must_be_warehouse'));
         $type = $data['type'];
         $query = $this->inventoryQuery($source, $type);
@@ -138,16 +139,15 @@ class WarehouseTransfersController extends Controller
         $locationIds = $this->warehouseLocationIds($source);
         $pendingItems = WarehouseTransferItem::query()
             ->whereHas('transfer', fn (Builder $transfers) => $transfers
-                ->where('source_location_id', $source->id)
                 ->where('status', WarehouseTransfer::STATUS_PENDING));
 
         if ($type === 'licenses') {
             return $query->with('category')->withCount([
                 'licenseseats as available_seats_count' => fn (Builder $seats) => $seats
                     ->withoutGlobalScope(new CompanyableChildScope)
-                    ->whereNull('assigned_to')->whereNull('asset_id')->whereIn('location_id', $locationIds)
+                    ->whereNull('assigned_to')->whereNull('asset_id')->where('unreassignable_seat', false)->whereIn('location_id', $locationIds)
                     ->whereNotIn('id', (clone $pendingItems)->where('item_type', LicenseSeat::class)->select('item_id')),
-            ])->having('available_seats_count', '>', 0);
+            ])->groupBy('licenses.id')->having('available_seats_count', '>', 0);
         }
 
         $query->whereIn($table.'.location_id', $locationIds);
@@ -171,13 +171,13 @@ class WarehouseTransfersController extends Controller
             $checkedOutColumn = 'sum_unconstrained_assets';
         }
 
-        return $query->havingRaw('(CAST(qty AS SIGNED) - CAST(COALESCE('.$checkedOutColumn.', 0) AS SIGNED) - CAST(transfer_reserved_quantity AS SIGNED)) > 0');
+        return $query->groupBy($table.'.id')->havingRaw('(CAST(qty AS SIGNED) - CAST(COALESCE('.$checkedOutColumn.', 0) AS SIGNED) - CAST(transfer_reserved_quantity AS SIGNED)) > 0');
     }
 
     public function show(WarehouseTransfer $warehouseTransfer): View
     {
         $this->authorize('warehouse_transfers.view', $warehouseTransfer);
-        $warehouseTransfer->load(['sourceLocation', 'destinationLocation', 'requester', 'approver', 'rejecter', 'items']);
+        $warehouseTransfer->load(['sourceLocation', 'destinationLocation', 'requester', 'approver', 'rejecter', 'canceller', 'items']);
         foreach ($warehouseTransfer->items as $transferItem) {
             $itemType = $transferItem->item_type;
 
@@ -228,9 +228,11 @@ class WarehouseTransfersController extends Controller
         ]);
         $source = Location::withoutGlobalScope(new CompanyableScope)->findOrFail($data['source_location_id']);
         $destination = Location::withoutGlobalScope(new CompanyableScope)->findOrFail($data['destination_location_id']);
-        abort_unless(auth()->user()->hasAccess('admin') || (int) $source->manager_id === (int) auth()->id(), 403);
+        $this->authorize('warehouse_transfers.create', $source);
         abort_unless($source->is_warehouse && $destination->is_warehouse, 422, trans('general.warehouse_transfer_location_must_be_warehouse'));
-        $autoApprove = $destination->manager_id !== null && (int) $destination->manager_id === (int) $source->manager_id;
+        $autoApprove = $destination->manager_id !== null
+            && (int) $destination->manager_id === (int) $source->manager_id
+            && (auth()->user()->hasAccess('admin') || (int) $destination->manager_id === (int) auth()->id());
         $transfer = DB::transaction(function () use ($source, $destination, $data, $autoApprove): WarehouseTransfer {
             $items = $this->validatedItems($data, $source, $destination);
             abort_if($items === [], 422, trans('general.warehouse_transfer_no_items'));
@@ -239,36 +241,90 @@ class WarehouseTransfersController extends Controller
             if ($autoApprove) {
                 $this->applyTransfer($transfer->fresh(['items', 'sourceLocation', 'destinationLocation']));
             }
+            $this->logTransferActivity($transfer, null);
+
             return $transfer;
-        });
-        if ($transfer->status === WarehouseTransfer::STATUS_PENDING && $destination->manager) { $destination->manager->notify(new WarehouseTransferRequested($transfer->load(['sourceLocation', 'destinationLocation']))); }
+        }, 3);
+        if ($transfer->status === WarehouseTransfer::STATUS_PENDING && $destination->manager) {
+            $destination->manager->notify(new WarehouseTransferRequested($transfer->load(['sourceLocation', 'destinationLocation'])));
+        }
+
         return redirect()->route('warehouse-transfers.index')->with('success', trans('general.warehouse_transfer_created'));
     }
 
     public function approve(WarehouseTransfer $warehouseTransfer): RedirectResponse
     {
         $this->authorize('warehouse_transfers.approve', $warehouseTransfer);
-        DB::transaction(function () use ($warehouseTransfer): void { $transfer = WarehouseTransfer::with(['items', 'sourceLocation', 'destinationLocation'])->lockForUpdate()->findOrFail($warehouseTransfer->id); abort_if($transfer->status !== WarehouseTransfer::STATUS_PENDING, 422, trans('general.warehouse_transfer_already_reviewed')); $transfer->update(['status' => WarehouseTransfer::STATUS_APPROVED, 'approved_by' => auth()->id(), 'approved_at' => now()]); $this->applyTransfer($transfer); });
+        DB::transaction(function () use ($warehouseTransfer): void {
+            $transfer = WarehouseTransfer::with(['items', 'sourceLocation', 'destinationLocation'])->lockForUpdate()->findOrFail($warehouseTransfer->id);
+            $this->authorize('warehouse_transfers.approve', $transfer);
+            abort_if($transfer->status !== WarehouseTransfer::STATUS_PENDING, 422, trans('general.warehouse_transfer_already_reviewed'));
+            $transfer->update(['status' => WarehouseTransfer::STATUS_APPROVED, 'approved_by' => auth()->id(), 'approved_at' => now()]);
+            $this->applyTransfer($transfer);
+            $this->logTransferActivity($transfer, WarehouseTransfer::STATUS_PENDING);
+        }, 3);
+
         return redirect()->route('warehouse-transfers.index')->with('success', trans('general.warehouse_transfer_approved'));
     }
 
     public function reject(Request $request, WarehouseTransfer $warehouseTransfer): RedirectResponse
     {
-        $this->authorize('warehouse_transfers.approve', $warehouseTransfer);
+        $this->authorize('warehouse_transfers.reject', $warehouseTransfer);
         $data = $request->validate(['review_note' => ['nullable', 'string', 'max:1000']]);
         DB::transaction(function () use ($warehouseTransfer, $data): void {
             $transfer = WarehouseTransfer::lockForUpdate()->findOrFail($warehouseTransfer->id);
+            $this->authorize('warehouse_transfers.reject', $transfer);
             abort_if($transfer->status !== WarehouseTransfer::STATUS_PENDING, 422, trans('general.warehouse_transfer_already_reviewed'));
             $transfer->update(['status' => WarehouseTransfer::STATUS_REJECTED, 'rejected_by' => auth()->id(), 'rejected_at' => now(), 'review_note' => $data['review_note'] ?? null]);
-        });
+            $this->logTransferActivity($transfer, WarehouseTransfer::STATUS_PENDING);
+        }, 3);
+
         return redirect()->route('warehouse-transfers.index')->with('success', trans('general.warehouse_transfer_rejected'));
+    }
+
+    public function cancel(Request $request, WarehouseTransfer $warehouseTransfer): RedirectResponse
+    {
+        $this->authorize('warehouse_transfers.cancel', $warehouseTransfer);
+        $data = $request->validate(['cancellation_note' => ['required', 'string', 'max:1000']]);
+
+        DB::transaction(function () use ($warehouseTransfer, $data): void {
+            $transfer = WarehouseTransfer::lockForUpdate()->findOrFail($warehouseTransfer->id);
+            $this->authorize('warehouse_transfers.cancel', $transfer);
+            abort_if($transfer->status !== WarehouseTransfer::STATUS_PENDING, 422, trans('general.warehouse_transfer_already_reviewed'));
+            $transfer->update([
+                'status' => WarehouseTransfer::STATUS_CANCELLED,
+                'cancelled_by' => auth()->id(), 'cancelled_at' => now(),
+                'cancellation_note' => $data['cancellation_note'],
+            ]);
+            $this->logTransferActivity($transfer, WarehouseTransfer::STATUS_PENDING);
+        }, 3);
+
+        return redirect()->route('warehouse-transfers.show', $warehouseTransfer)->with('success', trans('general.warehouse_transfer_cancelled_success'));
+    }
+
+    private function logTransferActivity(WarehouseTransfer $transfer, ?string $previousStatus): void
+    {
+        $log = new Actionlog;
+        $log->item_type = Location::class;
+        $log->item_id = $transfer->source_location_id;
+        $log->target_type = Location::class;
+        $log->target_id = $transfer->destination_location_id;
+        $log->created_by = auth()->id();
+        $log->note = trans('general.warehouse_transfer_details').' #'.$transfer->id;
+        $log->log_meta = json_encode([
+            'warehouse_transfer_id' => $transfer->id,
+            'status' => ['old' => $previousStatus, 'new' => $transfer->status],
+        ]);
+        $log->logaction('update');
+        if ($previousStatus === WarehouseTransfer::STATUS_PENDING && $transfer->requested_by !== auth()->id()) {
+            $transfer->requester?->notify(new AccountUpdate('transfer', $transfer->id, $transfer->status));
+        }
     }
 
     /** @return list<array{item_type: class-string<Model>, item_id: int, quantity: int}> */
     private function validatedItems(array $data, Location $source, Location $destination): array
     {
         $locationIds = $this->warehouseLocationIds($source);
-        $reservedQuantities = $this->pendingReservedQuantities($source);
         $items = [];
         foreach ([
             ['field' => 'accessory_quantities', 'legacy_field' => 'accessory_ids', 'type' => Accessory::class],
@@ -279,6 +335,7 @@ class WarehouseTransfersController extends Controller
             foreach ((array) ($data[$definition['legacy_field']] ?? []) as $id) {
                 $quantities[$id] = max(1, (int) ($quantities[$id] ?? 0));
             }
+            ksort($quantities, SORT_NUMERIC);
             foreach ($quantities as $id => $quantity) {
                 $quantity = (int) $quantity;
                 if ($quantity < 1) {
@@ -294,74 +351,68 @@ class WarehouseTransfersController extends Controller
                     $query->withSum('unconstrainedAssets as sum_unconstrained_assets', 'components_assets.assigned_qty');
                 }
                 $model = $query->lockForUpdate()->first();
-                $available = $model ? (int) $model->numRemaining() - (int) ($reservedQuantities[$type][$model->id] ?? 0) : 0;
+                $available = $model ? (int) $model->numRemaining() : 0;
                 if (! $model || $quantity > $available || ! $model->canCheckoutTo($destination)) {
                     throw ValidationException::withMessages([$definition['field'] => trans('general.warehouse_transfer_item_not_available')]);
                 }
                 $items[] = ['item_type' => $type, 'item_id' => $model->id, 'quantity' => $quantity];
             }
         }
-        foreach ((array) ($data['asset_ids'] ?? []) as $id) {
+        $assetIds = (array) ($data['asset_ids'] ?? []);
+        sort($assetIds, SORT_NUMERIC);
+        foreach ($assetIds as $id) {
             $query = Asset::withoutGlobalScope(new CompanyableScope)->whereKey($id)->whereIn('location_id', $locationIds);
             $query->RTD();
             $model = $query->lockForUpdate()->first();
-            $alreadyRequested = $model && WarehouseTransfer::where('source_location_id', $source->id)->where('status', WarehouseTransfer::STATUS_PENDING)->whereHas('items', fn ($query) => $query->where('item_type', Asset::class)->where('item_id', $model->id))->exists();
+            $alreadyRequested = $model && $model->transferReservedQuantity() > 0;
             if (! $model || $alreadyRequested || ! $model->canCheckoutTo($destination)) {
                 throw ValidationException::withMessages(['asset_ids' => trans('general.warehouse_transfer_item_not_available')]);
             }
             $items[] = ['item_type' => Asset::class, 'item_id' => $model->id, 'quantity' => 1];
         }
-        foreach ((array) ($data['license_quantities'] ?? []) as $licenseId => $quantity) {
+        $licenseQuantities = (array) ($data['license_quantities'] ?? []);
+        ksort($licenseQuantities, SORT_NUMERIC);
+        foreach ($licenseQuantities as $licenseId => $quantity) {
             $quantity = (int) $quantity;
-            if ($quantity < 1) { continue; }
+            if ($quantity < 1) {
+                continue;
+            }
             $license = License::withoutGlobalScope(new CompanyableScope)->whereKey($licenseId)->lockForUpdate()->first();
             if (! $license) {
                 throw ValidationException::withMessages(['license_quantities' => trans('general.warehouse_transfer_item_not_available')]);
             }
-            $seats = LicenseSeat::withoutGlobalScope(new CompanyableChildScope)->where('license_id', $license->id)->whereNull('assigned_to')->whereNull('asset_id')->whereIn('location_id', $locationIds)->whereNotExists(function ($query) { $query->selectRaw('1')->from('warehouse_transfer_items')->join('warehouse_transfers', 'warehouse_transfers.id', '=', 'warehouse_transfer_items.warehouse_transfer_id')->whereColumn('warehouse_transfer_items.item_id', 'license_seats.id')->where('warehouse_transfer_items.item_type', LicenseSeat::class)->where('warehouse_transfers.status', WarehouseTransfer::STATUS_PENDING); })->orderBy('id')->limit($quantity)->lockForUpdate()->get();
+            $seats = LicenseSeat::withoutGlobalScope(new CompanyableChildScope)->where('license_id', $license->id)->where('unreassignable_seat', false)->whereNull('assigned_to')->whereNull('asset_id')->whereIn('location_id', $locationIds)->whereNotExists(function ($query) {
+                $query->selectRaw('1')->from('warehouse_transfer_items')->join('warehouse_transfers', 'warehouse_transfers.id', '=', 'warehouse_transfer_items.warehouse_transfer_id')->whereColumn('warehouse_transfer_items.item_id', 'license_seats.id')->where('warehouse_transfer_items.item_type', LicenseSeat::class)->where('warehouse_transfers.status', WarehouseTransfer::STATUS_PENDING);
+            })->orderBy('id')->limit($quantity)->lockForUpdate()->get();
             if ($seats->count() !== $quantity || ! $license->canCheckoutTo($destination)) {
                 throw ValidationException::withMessages(['license_quantities' => trans('general.warehouse_transfer_item_not_available')]);
             }
             foreach ($seats as $seat) {
+                if ($seat->transferReservedQuantity() > 0) {
+                    throw ValidationException::withMessages(['license_quantities' => trans('general.warehouse_transfer_item_not_available')]);
+                }
                 $items[] = ['item_type' => LicenseSeat::class, 'item_id' => $seat->id, 'quantity' => 1];
             }
         }
+
         return $items;
     }
 
     /** @return list<int> */
     private function warehouseLocationIds(Location $warehouse): array
     {
-        $locations = Location::withoutGlobalScope(new CompanyableScope)->get(['id', 'parent_id']);
+        $locations = Location::withoutGlobalScope(new CompanyableScope)->get(['id', 'parent_id', 'is_warehouse']);
         $ids = [(int) $warehouse->id];
 
         for ($index = 0; $index < count($ids); $index++) {
             foreach ($locations->where('parent_id', $ids[$index]) as $child) {
-                if (! in_array((int) $child->id, $ids, true)) {
+                if (! $child->is_warehouse && ! in_array((int) $child->id, $ids, true)) {
                     $ids[] = (int) $child->id;
                 }
             }
         }
 
         return $ids;
-    }
-
-    /**
-     * @return array<class-string<Model>, array<int, int>>
-     */
-    private function pendingReservedQuantities(Location $source): array
-    {
-        return WarehouseTransferItem::query()
-            ->select('item_type', 'item_id', DB::raw('SUM(quantity) as reserved_quantity'))
-            ->whereHas('transfer', fn ($query) => $query
-                ->where('source_location_id', $source->id)
-                ->where('status', WarehouseTransfer::STATUS_PENDING))
-            ->whereIn('item_type', [Accessory::class, Consumable::class, Component::class])
-            ->groupBy('item_type', 'item_id')
-            ->get()
-            ->groupBy('item_type')
-            ->map(fn ($items) => $items->mapWithKeys(fn ($item) => [(int) $item->item_id => (int) $item->reserved_quantity])->all())
-            ->all();
     }
 
     private function applyTransfer(WarehouseTransfer $transfer): void
@@ -379,7 +430,8 @@ class WarehouseTransfersController extends Controller
                 $license = License::withoutGlobalScope(new CompanyableScope)->findOrFail($seat->license_id);
                 abort_unless($license->canCheckoutTo($transfer->destinationLocation), 422, trans('general.warehouse_transfer_stock_changed'));
                 $seat->location_id = $transfer->destination_location_id;
-                $seat->save();
+                abort_unless($seat->save(), 422, trans('general.warehouse_transfer_stock_changed'));
+
                 continue;
             }
             abort_unless(in_array($transferItem->item_type, [Asset::class, Accessory::class, Consumable::class, Component::class], true), 422, trans('general.warehouse_transfer_stock_changed'));
@@ -396,16 +448,17 @@ class WarehouseTransfersController extends Controller
             abort_unless($item->canCheckoutTo($transfer->destinationLocation), 422, trans('general.warehouse_transfer_stock_changed'));
 
             if ($item instanceof Asset || $transferItem->quantity === (int) $item->qty) {
-                $item->update(['location_id' => $transfer->destination_location_id]);
+                abort_unless($item->update(['location_id' => $transfer->destination_location_id]), 422, trans('general.warehouse_transfer_stock_changed'));
+
                 continue;
             }
 
             $destinationItem = $item->replicate();
             $destinationItem->location_id = $transfer->destination_location_id;
             $destinationItem->qty = $transferItem->quantity;
-            $destinationItem->save();
+            abort_unless($destinationItem->save(), 422, trans('general.warehouse_transfer_stock_changed'));
             $item->qty = (int) $item->qty - $transferItem->quantity;
-            $item->save();
+            abort_unless($item->save(), 422, trans('general.warehouse_transfer_stock_changed'));
         }
     }
 }

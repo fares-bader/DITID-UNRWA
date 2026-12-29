@@ -1,5 +1,5 @@
 @can('view', \App\Models\User::class)
-    <div id="userBulkEditToolbar" class="pull-left" style="min-width:500px !important; padding-top: 10px;">
+    <div id="userBulkEditToolbar" class="pull-left table-bulk-toolbar">
 
         @if (request('status')!='deleted')
 

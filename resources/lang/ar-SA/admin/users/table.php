@@ -35,7 +35,7 @@ return [
     'total_assets_cost' => 'Total Cost',
     'updateuser' => 'تحديث المستخدم',
     'username' => 'اسم المستخدم',
-    'display_name' => 'Display Name',
+    'display_name' => 'الاسم المعروض',
     'user_deleted_text' => 'تم وضع علامة على هذا المستخدم على أنه محذوف.',
     'username_note' => '(يستخدم فقط للربط مع الـ Active Directory وليس لغرض تسجيل الدخول.)',
     'cloneuser' => 'نسخ المستخدم',

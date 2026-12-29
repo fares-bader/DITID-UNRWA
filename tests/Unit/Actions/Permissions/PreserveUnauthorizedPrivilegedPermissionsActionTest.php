@@ -8,6 +8,15 @@ use Tests\TestCase;
 
 class PreserveUnauthorizedPrivilegedPermissionsActionTest extends TestCase
 {
+    public function test_only_administrators_can_grant_or_remove_access_to_all_cmdb_locations(): void
+    {
+        $editor = User::factory()->editUsers()->create();
+        $grant = ['cmdb.locations.all' => '1'];
+        $this->assertSame([], PreserveUnauthorizedPrivilegedPermissionsAction::run($grant, $editor));
+        $this->assertSame($grant, PreserveUnauthorizedPrivilegedPermissionsAction::run([], $editor, $grant));
+        $this->assertSame($grant, PreserveUnauthorizedPrivilegedPermissionsAction::run($grant, User::factory()->admin()->create()));
+    }
+
     public function test_superuser_can_modify_privileged_keys(): void
     {
         $actor = User::factory()->superuser()->create();

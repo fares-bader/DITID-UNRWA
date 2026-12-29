@@ -38,6 +38,7 @@
 
                 <x-slot:tabpanes>
                     <x-tabs.pane name="info" class="active in">
+                <h3 class="workspace-section-title"><i class="fas fa-user" aria-hidden="true"></i>{{ trans('general.information') }}</h3>
                 <!-- First Name -->
                         <x-form.row
                             :label="trans('general.first_name')"
@@ -633,6 +634,27 @@
 
                     <x-tabs.pane name="permissions">
 
+                        @can('cmdb.manage_locations', $user)
+                            @php
+                                $cmdbGrants = (array) old('cmdb_location_ids', old('cmdb_location_access_present') ? [] : ($user->exists ? $user->cmdbLocations()->pluck('locations.id')->all() : []));
+                            @endphp
+                            <fieldset class="col-md-12">
+                                <legend>{{ trans('cmdb.access') }}</legend>
+                                <p class="help-block">{{ trans('cmdb.access_help') }}</p>
+                                <input type="hidden" name="cmdb_location_access_present" value="1">
+                                <div class="form-group">
+                                    <label for="cmdb-locations" class="col-md-3 control-label">{{ trans('general.locations') }}</label>
+                                    <div class="col-md-9">
+                                        <select name="cmdb_location_ids[]" id="cmdb-locations" class="select2 form-control" multiple style="width:100%">
+                                            @foreach($cmdbLocations as $loc)
+                                                <option value="{{ $loc->id }}" @selected(in_array($loc->id, $cmdbGrants))>{{ collect([$cmdbLocations->get($loc->parent_id)?->name, $loc->name])->filter()->implode(' / ') }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('cmdb_location_ids.*')<span class="help-block">{{ $message }}</span>@enderror
+                                    </div>
+                                </div>
+                            </fieldset>
+                        @endcan
                         @can('inventory_dashboard.manage_warehouses', $user)
                             @php
                                 $grantedInventoryWarehouses = (array) old('inventory_warehouse_ids', old('inventory_warehouse_access_present') ? [] : ($user->exists ? $user->inventoryDashboardWarehouseGrants()->pluck('locations.id')->all() : []));

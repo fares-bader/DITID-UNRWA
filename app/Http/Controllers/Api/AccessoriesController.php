@@ -471,7 +471,7 @@ class AccessoriesController extends Controller
                 [],
                 $accessory->checkout_qty,
             ));
-        });
+        }, 3);
 
         if ($overAllocated) {
             return response()->json(Helper::formatStandardApiResponse('error', null, trans('admin/accessories/message.checkout.unavailable')));

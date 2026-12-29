@@ -339,7 +339,7 @@ class LicensesController extends Controller
             $seatId = $validated['seat_id'] ?? null;
 
             $licenseSeat = $seatId
-                ? LicenseSeat::where('id', $seatId)->where('license_id', $license->id)->lockForUpdate()->first()
+                ? LicenseSeat::withoutTransferReservations()->where('id', $seatId)->where('license_id', $license->id)->lockForUpdate()->first()
                 : $license->freeSeat(lock: true);
 
             if (! $licenseSeat) {
@@ -403,7 +403,7 @@ class LicensesController extends Controller
 
             event(new CheckoutableCheckedOut($licenseSeat, $target, auth()->user(), $validated['notes'] ?? null));
             $updatedSeat = $licenseSeat->load('license', 'user', 'asset');
-        });
+        }, 3);
 
         if ($errorResponse) {
             return $errorResponse;

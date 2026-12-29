@@ -41,7 +41,7 @@ class WarehouseTransferInventoryTransformer
         $available = match ($type) {
             'assets' => 1,
             'licenses' => (int) $item->available_seats_count,
-            default => max(0, (int) $item->numRemaining() - (int) $item->transfer_reserved_quantity),
+            default => max(0, (int) $item->numRemaining()),
         };
         $name = $item->name ?: ($isAsset ? $item->model?->name : null);
 

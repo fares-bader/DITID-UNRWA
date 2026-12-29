@@ -19,6 +19,7 @@ use App\Http\Controllers\CompaniesController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentsController;
 use App\Http\Controllers\DepreciationsController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GroupsController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InventoryDashboardController;
@@ -279,10 +280,10 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'authorize:superuser
 
     Route::get('settings/location-scoping-report.csv', [SettingsController::class, 'downloadLocationScopingReport'])
         ->name('settings.general.location_scoping_report');
-Route::get('settings/sharepoint', [\App\Http\Controllers\SettingsController::class, 'getSharepointSettings'])
+    Route::get('settings/sharepoint', [\App\Http\Controllers\SettingsController::class, 'getSharepointSettings'])
         ->name('settings.sharepoint.index')
         ->breadcrumbs(fn (\Tabuna\Breadcrumbs\Trail $trail) => $trail->parent('settings.index')
-            ->push('SharePoint Integration', route('settings.sharepoint.index')));
+            ->push(trans('admin/settings/sharepoint.title'), route('settings.sharepoint.index')));
 
     Route::post('settings/sharepoint', [\App\Http\Controllers\SettingsController::class, 'postSharepointSettings'])
         ->name('settings.sharepoint.save');
@@ -491,6 +492,15 @@ Route::group(['prefix' => 'import', 'middleware' => ['auth']], function () {
 |
 */
 Route::group(['prefix' => 'account', 'middleware' => ['auth']], function () {
+    Route::get('notifications', [Account\NotificationCenterController::class, 'index'])
+        ->name('account.notifications')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('portal.center'), route('account.notifications')));
+    Route::post('notifications/read', [Account\NotificationCenterController::class, 'readAll'])->name('account.notifications.read-all');
+    Route::post('notifications/{id}/read', [Account\NotificationCenterController::class, 'read'])->whereUuid('id')->name('account.notifications.read');
+
+    Route::get('portal', [Account\EmployeePortalController::class, 'index'])
+        ->name('account.portal')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('portal.title'), route('account.portal')));
 
     // Profile
     Route::get('profile', [ProfileController::class, 'getIndex'])
@@ -581,7 +591,14 @@ Route::group(['prefix' => 'account', 'middleware' => ['auth']], function () {
             ProfileController::class,
             'printInventory',
         ]
-    )->name('profile.print');
+    )->name('profile.print')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('view-assets')->push(trans('portal.statement'), route('profile.print')));
+
+    Route::get('print/agreements', [ProfileController::class, 'printAgreements'])
+        ->name('profile.print.agreements')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('view-assets')->push(trans('general.eula_long'), route('profile.print.agreements')));
+
+    Route::post('print', [ProfileController::class, 'printInventory'])->name('profile.print.selected');
 
     Route::post(
         'email',
@@ -936,6 +953,10 @@ Route::middleware(['auth'])->get(
 )->name('home')
     ->breadcrumbs(fn (Trail $trail) => $trail->push('Home', route('home'))
     );
+Route::get('search', GlobalSearchController::class)
+    ->middleware('auth')->name('global.search')
+    ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('general.global_search'), route('global.search', ['q' => request('q')])));
+
 Route::get('inventory/dashboard', [InventoryDashboardController::class, 'index'])
     ->middleware(['auth', 'can:inventory_dashboard.view'])
     ->name('inventory.dashboard')
@@ -963,43 +984,94 @@ Route::group(['middleware' => ['auth', 'can:unrwa_requests.submit']], function (
 });
 // ====== UNRWA CMDB Module ======
 Route::prefix('cmdb')->name('cmdb.')->middleware(['auth'])->group(function () {
+    Route::middleware('can:admin')->controller(\App\Http\Controllers\CmdbRelationshipController::class)->group(function () {
+        Route::get('relationships', 'index')->name('relationships.index')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.types'), route('cmdb.relationships.index')));
+        Route::post('relationships', 'store')->name('relationships.store');
+        Route::put('relationships/{id}', 'update')->whereNumber('id')->name('relationships.update');
+        Route::delete('relationships/{id}', 'destroy')->whereNumber('id')->name('relationships.destroy');
+    });
     Route::group(['middleware' => ['can:cmdb.view']], function () {
+        Route::get('incidents', [\App\Http\Controllers\CmdbIncidentController::class, 'index'])->name('incidents')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.incidents')));
+        Route::get('objects/{id}/incidents', [\App\Http\Controllers\CmdbIncidentController::class, 'index'])->whereNumber('id')->name('objects.incidents')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.incidents'), route('cmdb.incidents'))->push(trans('cmdb.details')));
+        Route::post('objects/{id}/incidents', [\App\Http\Controllers\CmdbIncidentController::class, 'save'])->whereNumber('id')->middleware('can:cmdb.incidents')->name('incidents.store');
+        Route::put('objects/{id}/incidents/{incident}', [\App\Http\Controllers\CmdbIncidentController::class, 'save'])->whereNumber(['id', 'incident'])->middleware('can:cmdb.incidents')->name('incidents.update');
+        Route::get('objects/{id}/versions', [\App\Http\Controllers\CmdbVersionController::class, 'index'])->whereNumber('id')->name('objects.versions')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('general.cmdb_items'), route('cmdb.objects.index'))->push(trans('cmdb.versions')));
+        Route::post('objects/{id}/versions/{version}/restore', [\App\Http\Controllers\CmdbVersionController::class, 'restore'])->whereNumber(['id', 'version'])->middleware(['can:cmdb.edit', 'can:cmdb.versions.restore'])->name('versions.restore');
+        Route::get('dashboard', [\App\Http\Controllers\CmdbController::class, 'dashboard'])->name('dashboard')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.dashboard'), route('cmdb.dashboard')));
+        Route::get('objects/{id}/impact', [\App\Http\Controllers\CmdbController::class, 'impact'])->whereNumber('id')->middleware('can:cmdb.map.view')->name('objects.impact')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('general.cmdb_items'), route('cmdb.objects.index'))->push(trans('cmdb.impact')));
+        Route::get('map', [\App\Http\Controllers\CmdbController::class, 'map'])->middleware('can:cmdb.map.view')->name('map')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.map'), route('cmdb.map')));
+        Route::get('objects/{id}/edit', [\App\Http\Controllers\CmdbController::class, 'editObject'])->whereNumber('id')->middleware('can:cmdb.edit')->name('objects.edit')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('general.cmdb_items'), route('cmdb.objects.index'))->push(trans('cmdb.edit')));
+        Route::patch('objects/{id}/status', [\App\Http\Controllers\CmdbController::class, 'updateStatus'])->whereNumber('id')->middleware('can:cmdb.status')->name('objects.status');
+        Route::put('objects/{id}', [\App\Http\Controllers\CmdbController::class, 'updateObject'])->whereNumber('id')->middleware('can:cmdb.edit')->name('objects.update');
+        Route::delete('objects/{id}', [\App\Http\Controllers\CmdbController::class, 'archiveObject'])->whereNumber('id')->middleware('can:cmdb.delete')->name('objects.archive');
+        Route::post('objects/{id}/restore', [\App\Http\Controllers\CmdbController::class, 'restoreObject'])->whereNumber('id')->middleware('can:cmdb.delete')->name('objects.restore');
         Route::get('types', [\App\Http\Controllers\CmdbController::class, 'indexTypes'])->name('types.index');
         Route::get('types/{id}', [\App\Http\Controllers\CmdbController::class, 'showType'])->whereNumber('id')->name('types.show');
         Route::get('objects', [\App\Http\Controllers\CmdbController::class, 'indexObjects'])->name('objects.index');
         Route::get('objects/{id}', [\App\Http\Controllers\CmdbController::class, 'showObject'])->whereNumber('id')->name('objects.show');
         Route::get('objects/download-file/{id}', [\App\Http\Controllers\CmdbController::class, 'downloadFile'])->name('objects.download-file');
-        Route::get('reports', [\App\Http\Controllers\CmdbReportsController::class, 'index'])
+        Route::get('reports/performance', [\App\Http\Controllers\CmdbReportsController::class, 'performance'])->middleware('can:cmdb.reports')->name('performance')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('general.cmdb_report'), route('cmdb.reports'))->push(trans('cmdb.performance')));
+        Route::get('reports/performance/{format}', [\App\Http\Controllers\CmdbReportsController::class, 'performance'])->whereIn('format', ['xlsx', 'pdf'])
+            ->middleware(['can:cmdb.reports', 'can:cmdb.export', 'can:reports.export'])->name('performance.export')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.performance'), route('cmdb.performance')));
+        Route::controller(\App\Http\Controllers\CmdbRackController::class)->middleware('can:cmdb.map.view')->group(function () {
+            Route::get('racks', 'index')->name('racks')->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.racks')));
+            Route::get('rooms/{room}/documentation/{rack?}', 'document')->whereNumber(['room', 'rack'])
+                ->middleware('can:cmdb.export')->name('racks.document')
+                ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.racks'), route('cmdb.racks'))->push(trans('cmdb.documentation')));
+            Route::middleware('can:cmdb.racks.manage')->group(function () {
+                Route::post('rooms', 'room')->name('rooms.store');
+                Route::put('rooms/{room}', 'room')->whereNumber('room')->name('rooms.update');
+                Route::delete('rooms/{room}', 'deleteRoom')->whereNumber('room')->name('rooms.delete');
+                Route::post('rooms/{room}/racks', 'rack')->whereNumber('room')->name('racks.store');
+                Route::put('rooms/{room}/racks/{rack}', 'rack')->whereNumber(['room', 'rack'])->name('racks.update');
+                Route::delete('rooms/{room}/racks/{rack}', 'deleteRack')->whereNumber(['room', 'rack'])->name('racks.delete');
+                Route::post('racks/{rack}/mounts', 'mount')->whereNumber('rack')->name('mounts.store');
+                Route::put('racks/{rack}/mounts/{mount}', 'mount')->whereNumber(['rack', 'mount'])->name('mounts.update');
+                Route::delete('racks/{rack}/mounts/{mount}', 'unmount')->whereNumber(['rack', 'mount'])->name('mounts.delete');
+            });
+        });
+        Route::get('reports', [\App\Http\Controllers\CmdbReportsController::class, 'index'])->middleware('can:cmdb.reports')
             ->name('reports')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
                 ->push(trans('general.cmdb_report'), route('cmdb.reports')));
         Route::get('reports/export', [\App\Http\Controllers\CmdbReportsController::class, 'export'])
-            ->middleware('can:reports.export')
+            ->middleware(['can:cmdb.reports', 'can:cmdb.export', 'can:reports.export'])
             ->name('reports.export')
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
                 ->push(trans('general.cmdb_report'), route('cmdb.reports')));
     });
-    Route::group(['middleware' => ['can:cmdb.create']], function () {
+    Route::middleware('can:cmdb.types')->group(function () {
         Route::get('types/create', [\App\Http\Controllers\CmdbController::class, 'createType'])->name('types.create');
         Route::post('types', [\App\Http\Controllers\CmdbController::class, 'storeType'])->name('types.store');
+        Route::get('types/{id}/edit', [\App\Http\Controllers\CmdbController::class, 'editType'])->name('types.edit');
+        Route::post('types/{id}/update', [\App\Http\Controllers\CmdbController::class, 'updateType'])->name('types.update');
+        Route::delete('types/{id}', [\App\Http\Controllers\CmdbController::class, 'destroyType'])->name('types.destroy');
+    });
+    Route::middleware('can:cmdb.create')->group(function () {
         Route::get('objects/create', [\App\Http\Controllers\CmdbController::class, 'createObject'])->name('objects.create');
         Route::post('objects', [\App\Http\Controllers\CmdbController::class, 'storeObject'])->name('objects.store');
     });
-    Route::group(['middleware' => ['can:cmdb.edit']], function () {
+    Route::middleware('can:cmdb.relationships')->group(function () {
         Route::post('objects/link', [\App\Http\Controllers\CmdbController::class, 'linkAsset'])->name('objects.link');
         Route::post('objects/unlink', [\App\Http\Controllers\CmdbController::class, 'unlinkAsset'])->name('objects.unlink');
         Route::post('objects/link-object', [\App\Http\Controllers\CmdbController::class, 'linkObject'])->name('objects.link-object');
         Route::post('objects/unlink-object', [\App\Http\Controllers\CmdbController::class, 'unlinkObject'])->name('objects.unlink-object');
-        Route::post('objects/upload-file', [\App\Http\Controllers\CmdbController::class, 'uploadFile'])->name('objects.upload-file');
-        Route::get('types/{id}/edit', [\App\Http\Controllers\CmdbController::class, 'editType'])->name('types.edit');
-        Route::post('types/{id}/update', [\App\Http\Controllers\CmdbController::class, 'updateType'])->name('types.update');
-        });
-    Route::group(['middleware' => ['can:cmdb.delete']], function () {
-        Route::post('objects/delete-file', [\App\Http\Controllers\CmdbController::class, 'deleteFile'])->name('objects.delete-file');
-        Route::delete('types/{id}', [\App\Http\Controllers\CmdbController::class, 'destroyType'])->name('types.destroy');
     });
-
-
-
+    Route::middleware('can:cmdb.edit')->group(function () {
+        Route::post('objects/upload-file', [\App\Http\Controllers\CmdbController::class, 'uploadFile'])->name('objects.upload-file');
+    });
+    Route::middleware('can:cmdb.delete')->group(function () {
+        Route::post('objects/delete-file', [\App\Http\Controllers\CmdbController::class, 'deleteFile'])->name('objects.delete-file');
+    });
 
 });

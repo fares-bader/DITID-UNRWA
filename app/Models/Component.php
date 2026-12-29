@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Traits\AdjustsQuantity;
 use App\Models\Traits\CompanyableTrait;
 use App\Models\Traits\HasOrders;
+use App\Models\Traits\HasTransferReservations;
 use App\Models\Traits\HasUploads;
 use App\Models\Traits\Loggable;
 use App\Models\Traits\Searchable;
@@ -34,6 +35,7 @@ class Component extends SnipeModel
     use AdjustsQuantity;
     use CompanyableTrait;
     use HasOrders;
+    use HasTransferReservations;
     use HasUploads;
     use Loggable, Presentable;
     use SoftDeletes;
@@ -336,15 +338,12 @@ class Component extends SnipeModel
     }
 
     /**
-     * AdjustsQuantity trait hook: units currently assigned to assets.
-     * Passes true to numCheckedOut to force a fresh count instead of
-     * trusting the cached sum_unconstrained_assets attribute, since the
-     * adjust-quantity flow can be entered without withCount() priming
-     * that value.
+     * AdjustsQuantity trait hook: units assigned to assets or reserved
+     * by a pending transfer. Ignore the cached checkout sum.
      */
     public function currentlyInUseCount(): int
     {
-        return (int) $this->numCheckedOut(true);
+        return (int) $this->qty - (int) $this->numRemaining();
     }
 
     /**
@@ -416,7 +415,11 @@ class Component extends SnipeModel
      */
     public function numRemaining()
     {
-        return $this->qty - $this->numCheckedOut();
+        $checkedout = $this->getConnection()->transactionLevel() > 0
+            ? $this->unconstrainedAssets()->lockForUpdate()->get(['assets.id'])->sum('pivot.assigned_qty')
+            : $this->numCheckedOut(true);
+
+        return $this->qty - $checkedout - $this->transferReservedQuantity();
     }
 
     /**
@@ -547,6 +550,6 @@ class Component extends SnipeModel
     {
         $direction = strtolower($order) === 'asc' ? 'asc' : 'desc';
 
-        return $query->orderByRaw('(components.qty - COALESCE(sum_unconstrained_assets, 0)) ' . $direction);
+        return $query->orderByRaw('(components.qty - COALESCE(sum_unconstrained_assets, 0)) '.$direction);
     }
 }

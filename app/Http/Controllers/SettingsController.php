@@ -12,6 +12,7 @@ use App\Http\Requests\StoreLdapSettings;
 use App\Http\Requests\StoreLocalizationSettings;
 use App\Http\Requests\StoreNotificationSettings;
 use App\Http\Requests\StoreSecuritySettings;
+use App\Http\Requests\StoreSharePointSettings;
 use App\Models\Actionlog;
 use App\Models\Asset;
 use App\Models\CustomField;
@@ -149,15 +150,15 @@ class SettingsController extends Controller
         $setting->profile_edit = $request->input('profile_edit', 0);
         $setting->require_checkinout_notes = $request->input('require_checkinout_notes', 0);
         $setting->manager_view_enabled = $request->input('manager_view_enabled', 0);
-if (! config('app.lock_passwords')) {
+        if (! config('app.lock_passwords')) {
             $setting->smtp_host = $request->input('smtp_host');
             $setting->smtp_port = $request->input('smtp_port');
             $setting->smtp_username = $request->input('smtp_username');
-            
+
             if ($request->filled('smtp_password')) {
                 $setting->smtp_password = Crypt::encrypt($request->input('smtp_password'));
             }
-            
+
             $setting->smtp_encryption = $request->input('smtp_encryption');
             $setting->smtp_from_address = $request->input('smtp_from_address');
             $setting->smtp_from_name = $request->input('smtp_from_name');
@@ -1502,41 +1503,33 @@ if (! config('app.lock_passwords')) {
         // Reject path separators in case a crafted value survives route decoding.
         return str_contains($filename, '/') || str_contains($filename, '\\');
     }
-    // =========================================================================
-    // UNRWA: SharePoint Integration Settings
-    // =========================================================================
+
     public function getSharepointSettings(): View
     {
-        $setting = Setting::getSettings();
-        return view('settings.sharepoint', compact('setting'));
+        return view('settings.sharepoint');
     }
-public function postSharepointSettings(Request $request): RedirectResponse
+
+    public function postSharepointSettings(StoreSharePointSettings $request): RedirectResponse
     {
-        if (is_null($setting = Setting::getSettings())) {
-            return redirect()->to('admin')->with('error', trans('admin/settings/message.update.error'));
+        if (config('app.lock_passwords')) {
+            return redirect()->route('settings.sharepoint.index')->with('error', trans('general.feature_disabled'));
         }
 
-        if (! config('app.lock_passwords')) {
-            // الحقول الجديدة
-            $setting->sharepoint_method = $request->input('sharepoint_method', 'email');
-            $setting->sharepoint_archive_email = $request->input('sharepoint_archive_email');
-            
-            // حقول الـ API القديمة
-            $setting->sharepoint_tenant_id = $request->input('sharepoint_tenant_id');
-            $setting->sharepoint_client_id = $request->input('sharepoint_client_id');
-            
-            if ($request->filled('sharepoint_client_secret')) {
-                $setting->sharepoint_client_secret = Crypt::encrypt($request->input('sharepoint_client_secret'));
-            }
-            
-            $setting->sharepoint_site_id = $request->input('sharepoint_site_id');
-            $setting->sharepoint_drive_id = $request->input('sharepoint_drive_id');
+        if (is_null($setting = Setting::getSettings())) {
+            return redirect()->route('settings.index')->with('error', trans('admin/settings/message.update.error'));
+        }
+
+        $fields = $request->safe()->except('sharepoint_client_secret');
+        $setting->fill($fields);
+        $secret = $request->validated('sharepoint_client_secret');
+        if (filled($secret)) {
+            $setting->sharepoint_client_secret = Crypt::encrypt($secret);
         }
 
         if ($setting->save()) {
-            return redirect()->route('settings.sharepoint.index')->with('success', 'SharePoint integration settings updated successfully!');
+            return redirect()->route('settings.sharepoint.index')->with('success', trans('admin/settings/message.update.success'));
         }
 
-        return redirect()->back()->withInput()->withErrors($setting->getErrors());
+        return redirect()->back()->withInput($fields)->withErrors($setting->getErrors());
     }
 }

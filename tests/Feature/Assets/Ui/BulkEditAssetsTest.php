@@ -189,7 +189,7 @@ class BulkEditAssetsTest extends TestCase
         });
     }
 
-    public function test_bulk_edit_assets_accepts_and_updates_unencrypted_custom_fields()
+    public function test_bulk_edit_assets_accepts_and_updates_unencrypted_custom_fields(): void
     {
         $this->markIncompleteIfMySQL('Custom Fields tests do not work on MySQL');
 
@@ -213,7 +213,7 @@ class BulkEditAssetsTest extends TestCase
             'ids' => $id_array,
             $ram->db_column => 16,
             $cpu->db_column => '4.1',
-        ])->assertStatus(302);
+        ])->assertStatus(302)->assertSessionHasNoErrors();
 
         Asset::findMany($id_array)->each(function (Asset $asset) use ($ram, $cpu) {
             $this->assertEquals(16, $asset->{$ram->db_column});

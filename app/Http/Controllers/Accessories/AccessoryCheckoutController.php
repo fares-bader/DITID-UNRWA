@@ -114,7 +114,7 @@ class AccessoryCheckoutController extends Controller
                 $accessory_checkout->created_by = auth()->id();
                 $accessory_checkout->save();
             }
-        });
+        }, 3);
 
         if ($overAllocated) {
             return redirect()->back()->with('error', trans('admin/accessories/message.checkout.unavailable'));

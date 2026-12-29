@@ -12,6 +12,7 @@
         <x-box>
 
             <x-table
+                :show_export="auth()->user()->can('reports.export')"
                 name="maintenanceReport"
                 api_url="{{ route('api.maintenances.index', ['format' => 'flat']) }}"
                 :presenter="\App\Presenters\MaintenancesPresenter::reportLayout()"

@@ -132,7 +132,7 @@ class LicenseCheckoutController extends Controller
             } elseif ($request->filled('assigned_to')) {
                 $checkoutTarget = $this->checkoutToUser($licenseSeat);
             }
-        });
+        }, 3);
 
         if ($request->filled('asset_id')) {
             session()->put(['checkout_to_type' => 'asset']);
@@ -189,7 +189,7 @@ class LicenseCheckoutController extends Controller
     protected function findLicenseSeatToCheckout($license, $seatId, bool $lock = false)
     {
         $licenseSeat = $seatId
-            ? LicenseSeat::where('id', $seatId)->when($lock, fn ($q) => $q->lockForUpdate())->first()
+            ? LicenseSeat::withoutTransferReservations()->where('id', $seatId)->when($lock, fn ($q) => $q->lockForUpdate())->first()
             : $license->freeSeat(lock: $lock);
 
         if (! $licenseSeat) {

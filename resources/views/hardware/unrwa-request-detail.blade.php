@@ -157,7 +157,7 @@
                                             @if($asset->checkoutLog)
                                                 @can('load_notes.print')<a href="{{ route('hardware.loadnote', $asset->checkoutLog->id) }}" target="_blank" rel="noopener" class="btn btn-default btn-xs" data-toggle="tooltip" title="{{ trans('general.unrwa_print_load_note') }}" aria-label="{{ trans('general.unrwa_print_request_load_note', ['id' => $assetRequest->id]) }}"><i class="fas fa-print" aria-hidden="true"></i></a>@endcan
                                             @else
-                                                {{ trans('general.unrwa_request_no_value') }}
+                                        {{ trans('general.original_note_missing') }}
                                             @endif
                                         </td>
                                     </tr>
