@@ -17,10 +17,10 @@ class SaveCmdbRackRequest extends Request
                 'custom_name' => 'nullable|string|max:150',
                 'manifest' => 'nullable|string|max:5000',
                 'notes' => 'nullable|string|max:3000',
-                'linked_asset_id' => 'nullable|integer|min:1',
+                'parent_mount_id' => 'required_if:kind,object,component|nullable|integer|min:1',
                 'device_id' => 'required|integer|min:1',
-                'start_u' => 'required|integer|between:1,100',
-                'height_u' => 'required|integer|between:1,100',
+                'start_u' => 'exclude_if:kind,object,component|required|integer|between:1,100',
+                'height_u' => 'exclude_if:kind,object,component|required|integer|between:1,100',
             ];
         }
 

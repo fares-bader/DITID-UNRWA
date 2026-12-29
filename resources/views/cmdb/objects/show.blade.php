@@ -22,7 +22,7 @@
     $fieldDefinitions = collect($object->type?->schema_definition ?? []);
     $formatValue = static function (mixed $value): string {
         if (is_bool($value)) {
-            return $value ? trans('general.yes') : trans('general.no');
+            return trans($value ? 'cmdb.boolean_true' : 'cmdb.boolean_false');
         }
         if (is_array($value) || is_object($value)) {
             return (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

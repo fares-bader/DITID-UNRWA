@@ -34,6 +34,9 @@ a.cm-tile:hover,.cm-work a.cm-row:hover{background:var(--tint);text-decoration:n
 .cm-work .cm-actions .cm-query{flex:1 1 210px}
 .cm-work .cm-empty{padding:24px;text-align:center;background:var(--tint);border-radius:9px}
 .cm-work .cm-type-icon{font-size:21px;padding:10px;border-radius:10px;color:#2885ad;background:#2982b714}
+.cm-work .cm-boolean label{display:inline-flex;align-items:center;gap:8px;padding:0!important;min-height:24px;max-width:100%;font-weight:400}
+.cm-work .cm-boolean input[type=checkbox]{position:static!important;float:none!important;margin:0!important;flex:0 0 20px;width:20px;height:20px}
+.cm-work .cm-boolean span{white-space:nowrap}
 .cm-types article{display:flex;flex-direction:column;gap:10px}
 .cm-types .cm-row{margin-top:auto}
 @media(max-width:850px){.cm-grid{grid-template-columns:1fr}.cm-panel,.cm-head,.cm-work .cm-editor .box-body{padding:12px}.cm-tiles{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}.cm-tile{padding:12px}}

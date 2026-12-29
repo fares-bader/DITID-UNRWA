@@ -13,6 +13,10 @@ button.sr-slot:hover,button.sr-slot:focus,.sr-slot.picked{background:#165e85;col
 .sr-cabinet .sr-unit{background:#e8f0f5;color:#142f43;border-left:7px solid var(--state);font-size:13px}
 .sr-unit strong,.sr-unit small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .sr-unit small{max-width:48%}
+.sr-children{margin-block-start:14px;padding-inline-start:16px;border-inline-start:2px solid var(--line)}
+.sr-children h4{font-size:14px;color:var(--ui-muted-color,#64788b);margin:0}
+.sr-attachment{font-size:13px}
+.sr-controls select{max-width:100%;min-width:0}
 .sr-controls summary{cursor:pointer;font-weight:600;color:#2980b6;padding:8px 0}
 .sr-controls .cm-actions{align-items:end;margin-block:8px}
 .sr-controls label{margin-bottom:0;min-width:0}
@@ -112,7 +116,7 @@ button.sr-slot:hover,button.sr-slot:focus,.sr-slot.picked{background:#165e85;col
         @php
             $occupied = $usage->get($rack->id,0);
             $slots = [];
-            foreach ($mounts as $row) {
+            foreach ($mounts->whereNull('parent_mount_id')->whereNotIn('kind', ['object', 'component']) as $row) {
                 foreach (range($row->start_u,$row->top) as $unit) { $slots[$unit] = $row; }
             }
         @endphp
@@ -139,19 +143,32 @@ button.sr-slot:hover,button.sr-slot:focus,.sr-slot.picked{background:#165e85;col
                 @if($canManage)
                     <section class="cm-panel" id="mount">
                         <h3><i class="fas fa-plus"></i> {{ trans('cmdb.mount') }}</h3>
-                        <p class="text-muted">{{ trans('cmdb.rack_pick') }}</p>
+                        <p class="text-muted">{{ trans($nested ? 'cmdb.attachment_help' : 'cmdb.rack_pick') }}</p>
                         <form action="{{ route('cmdb.racks') }}#mount" class="cm-actions">
                             <input type="hidden" name="rack" value="{{ $rack->id }}">
                             <input type="hidden" name="room" value="{{ $room->id }}">
                             <select class="form-control" name="kind" aria-label="{{ trans('cmdb.type') }}" id="rack-kind">
                                 @foreach($kinds as $value=>$label)<option value="{{ $value }}" @selected($kind === $value)>{{ $label }}</option>@endforeach
                             </select>
+                            @if($nested)
+                                <label for="rack-parent">{{ trans('cmdb.parent_asset') }}</label>
+                                <select class="form-control" name="parent_mount_id" id="rack-parent" required>
+                                    <option value="">{{ trans('cmdb.choose') }}</option>
+                                    @foreach($parents as $parent)
+                                        <option value="{{ $parent->id }}" @selected($parentMount?->id === $parent->id)>{{ $parent->label }}</option>
+                                    @endforeach
+                                </select>
+                            @endif
                             <input class="form-control cm-query" type="search" name="search" placeholder="{{ trans('cmdb.rack_search') }}" aria-label="{{ trans('cmdb.rack_search') }}" value="{{ $search }}">
                             <x-button.icon icon="search" :label="trans('general.search')" type="submit" class="btn-primary" />
                         </form>
                         <form method="post" action="{{ route('cmdb.mounts.store', $rack->id) }}">
                             @csrf
                             <input type="hidden" name="kind" value="{{ $kind }}">
+                            @if($nested)
+                                <input type="hidden" name="parent_mount_id" value="{{ $parentMount?->id }}">
+                                @if(!$parentMount)<p class="text-muted">{{ trans('cmdb.parent_asset_required') }}</p>@endif
+                            @endif
                             <label for="device">{{ trans('cmdb.choose') }} · {{ $choices->total() }}</label>
                             <select name="device_id" id="device" class="form-control" required>
                                 <option value="">{{ trans('cmdb.choose') }}</option>
@@ -163,17 +180,13 @@ button.sr-slot:hover,button.sr-slot:focus,.sr-slot.picked{background:#165e85;col
                                     </option>
                                 @endforeach
                             </select>
-                            @if($kind === 'object')
-                                <label>{{ trans('cmdb.linked_asset_id') }}</label><select class="form-control" name="linked_asset_id">
-                                    <option value="">{{ trans('cmdb.choose') }}</option>
-                                    @foreach($choices->pluck('assets')->flatten()->unique('id') as $linked)<option value="{{ $linked->id }}">{{ $linked->asset_tag }} · {{ $linked->serial }}</option>@endforeach
-                                </select>
-                            @endif
                             @include('cmdb.partials.mount-documentation', ['entry'=>null, 'prefix'=>'new'])
                             <div class="cm-actions">
+                                @if(!$nested)
                                 <label>{{ trans('cmdb.start_u') }}<input id="mount-start" class="form-control" type="number" name="start_u" min="1" max="{{ $rack->capacity }}" value="{{ old('start_u') }}" required></label>
                                 <label>{{ trans('cmdb.height_u') }}<input class="form-control" type="number" name="height_u" min="1" max="{{ $rack->capacity }}" value="{{ old('height_u',1) }}" required></label>
-                                <button class="btn btn-primary" @disabled($choices->isEmpty() || $occupied >= $rack->capacity)>{{ trans('cmdb.mount') }}</button>
+                                @endif
+                                <button class="btn btn-primary" @disabled($choices->isEmpty() || (!$nested && $occupied >= $rack->capacity))>{{ trans('cmdb.mount') }}</button>
                             </div>
                         </form>
                         {{ $choices->links() }}
@@ -181,54 +194,15 @@ button.sr-slot:hover,button.sr-slot:focus,.sr-slot.picked{background:#165e85;col
                 @endif
                 <section class="cm-panel">
                     <h3>{{ trans('cmdb.devices') }} · {{ $mounts->count() }}</h3>
-                    @forelse($mounts as $row)
-                        <article class="cm-row" id="device-{{ $row->id }}">
-                            <div style="width:100%">
-                                <bdi class="label label-default">U{{ $row->start_u }}–{{ $row->top }}</bdi>
-                                @if($row->device)
-                                    <a href="{{ route(match($row->kind) {'asset'=>'hardware.show', 'object'=>'cmdb.objects.show','component'=>'components.show',default=>'accessories.show'}, match($row->kind) {'component'=>$row->device->component_id,'accessory'=>$row->device->accessory_id,default=>$row->device->id}) }}"><strong>{{ $row->label }}</strong></a>
-                                    <small><i class="fas fa-circle" style="color:{{ $row->color }}"></i> {{ $row->status }}</small>
-                                    @if($row->kind === 'object')
-                                        @foreach($row->device->assets as $linked)<a class="btn btn-xs btn-default" href="{{ route('hardware.show', $linked) }}">{{ $linked->asset_tag }}</a>@endforeach
-                                    @endif
-                                @else {{ $row->label }} @endif
-                                @if($row->device)
-                                    <p class="text-muted">{{ $row->info }}</p>
-                                    @foreach(['manifest','notes'] as $field)@if($row->$field)<div><b>{{ trans('cmdb.'.$field) }}</b><p style="white-space:pre-wrap">{{ $row->$field }}</p></div>@endif @endforeach
-                                @endif
-                                @if($canManage && isset($kinds[$row->kind]))
-                                    <details>
-                                        <summary>{{ trans('cmdb.move') }} / {{ trans('cmdb.unmount') }}</summary>
-                                        @if($row->device)
-                                            <form class="cm-actions" method="post" action="{{ route('cmdb.mounts.update', [$rack->id,$row->id]) }}">
-                                                @csrf @method('PUT')
-                                                <input type="hidden" name="device_id" value="{{ $row->device_id }}">
-                                                <input type="hidden" name="kind" value="{{ $row->kind }}">
-                                                @if($row->kind === 'object')
-                                                    <label>{{ trans('cmdb.linked_asset_id') }}<select class="form-control" name="linked_asset_id" required>
-                                                        <option value="">{{ trans('cmdb.choose') }}</option>
-                                                        @foreach($row->device->assets as $linked)<option value="{{ $linked->id }}" @selected($row->physical_asset_id == $linked->id)>{{ $linked->asset_tag }} · {{ $linked->serial }}</option>@endforeach
-                                                    </select></label>
-                                                @endif
-                                                <label>{{ trans('cmdb.rack') }}<select name="target_rack" class="form-control">
-                                                    @foreach($racks as $target)<option value="{{ $target->id }}" @selected($target->id === $rack->id)>{{ $target->name }}</option>@endforeach
-                                                </select></label>
-                                                @foreach(['start_u','height_u'] as $field)
-                                                    <label>{{ trans('cmdb.'.$field) }}<input type="number" class="form-control" min="1" max="100" name="{{ $field }}" value="{{ $row->$field }}" required></label>
-                                                @endforeach
-                                                @include('cmdb.partials.mount-documentation', ['entry'=>$row, 'prefix'=>'edit-'.$row->id])
-                                                <button class="btn btn-primary">{{ trans('general.save') }}</button>
-                                            </form>
-                                        @endif
-                                        <form method="post" action="{{ route('cmdb.mounts.delete', [$rack->id,$row->id]) }}" class="sr-remove">
-                                            @csrf @method('DELETE')
-                                            <button class="btn btn-default text-danger">{{ trans('cmdb.unmount') }}</button>
-                                        </form>
-                                    </details>
-                                @endif
-                            </div>
-                        </article>
+                    @forelse($mounts->whereNull('parent_mount_id')->whereNotIn('kind', ['object','component']) as $row)
+                        @include('cmdb.partials.rack-device')
                     @empty <p class="cm-empty">{{ trans('cmdb.no_items') }}</p> @endforelse
+                    @if($mounts->whereNull('parent_mount_id')->whereIn('kind', ['object','component'])->isNotEmpty())
+                        <div class="alert alert-warning">{{ trans('cmdb.legacy_attachments') }}</div>
+                        @foreach($mounts->whereNull('parent_mount_id')->whereIn('kind', ['object','component']) as $row)
+                            @include('cmdb.partials.rack-device')
+                        @endforeach
+                    @endif
                 </section>
             </div>
         </div>
@@ -239,13 +213,15 @@ button.sr-slot:hover,button.sr-slot:focus,.sr-slot.picked{background:#165e85;col
 @section('moar_scripts')
 <script nonce="{{ csrf_token() }}">
     document.querySelectorAll('.sr-remove').forEach(form => form.addEventListener('submit', event => {
-        if (!confirm(@json(trans('cmdb.remove_confirm')))) event.preventDefault();
+        if (!confirm(form.dataset.withChildren ? @json(trans('cmdb.remove_asset_confirm')) : @json(trans('cmdb.remove_confirm')))) event.preventDefault();
     }));
     document.getElementById('rack-kind')?.addEventListener('change', event => event.target.form.submit());
+    document.getElementById('rack-parent')?.addEventListener('change', event => event.target.form.submit());
     document.querySelectorAll('button.sr-slot').forEach(button => button.addEventListener('click', () => {
         document.querySelector('.sr-slot.picked')?.classList.remove('picked');
         button.classList.add('picked');
         const start = document.getElementById('mount-start');
+        if (!start) { return; }
         start.value = button.dataset.unit;
         start.focus();
     }));

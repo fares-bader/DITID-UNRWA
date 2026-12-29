@@ -113,7 +113,7 @@
                             'selectedSubdepartment' => old('default_subdepartment_id', $type->default_subdepartment_id ?? ''),
                         ])
                         <div class="col-md-12 form-group">
-                            @can('cmdb.services')<label><input type="checkbox" name="is_service" value="1" @checked(old('is_service', $type->is_service ?? false))> {{ trans('cmdb.is_service') }}</label>@endcan
+                            @can('cmdb.services')<div class="cm-boolean"><label><input type="checkbox" name="is_service" value="1" @checked(old('is_service', $type->is_service ?? false))> {{ trans('cmdb.is_service') }}</label></div>@endcan
                             <br><label>{{ trans('cmdb.description') }}</label>
                             <textarea class="form-control" name="description" rows="2" placeholder="{{ trans('cmdb.description_help') }}">{{ old('description', $type->description ?? '') }}</textarea>
                         </div>
@@ -122,6 +122,7 @@
                     <hr>
                     <h4 class="text-primary"><i class="fas fa-list"></i> {{ trans('cmdb.fields') }}</h4>
                     <p class="text-muted">{{ trans('cmdb.fields_help') }}</p>
+                    <p><a href="{{ route('cmdb.lists.index') }}" target="_blank" rel="noopener"><i class="fas fa-list-ul" aria-hidden="true"></i> {{ trans('cmdb.manage_lists') }}</a></p>
 
                     <!-- Dynamic Fields Container -->
                     <div id="dynamic-fields-container">
@@ -137,13 +138,15 @@
                             @php
                                 $fName = is_array($field) ? $field['name'] : $field;
                                 $fType = is_array($field) ? ($field['type'] ?? 'text') : (old('field_type')[$index] ?? 'text');
+                                $fList = is_array($field) ? ($field['list_id'] ?? '') : (old('field_list_id')[$index] ?? '');
+                                $fRequired = is_array($field) ? ($field['required'] ?? false) : (old('field_required')[$index] ?? false);
                             @endphp
                             <div class="row field-row">
-                                <div class="col-md-6 form-group" style="margin-bottom: 0;">
+                                <div class="col-sm-4 form-group">
                             <label for="field-name-{{ $index }}">{{ trans('cmdb.field_name') }}</label>
-                            <input id="field-name-{{ $index }}" type="text" class="form-control" name="field_name[]" placeholder="{{ trans('cmdb.field_example') }}" value="{{ $fName }}" required>
+                            <input id="field-name-{{ $index }}" type="text" class="form-control" name="field_name[]" placeholder="{{ trans('cmdb.field_example') }}" value="{{ $fName }}" maxlength="191">
                                 </div>
-                                <div class="col-md-5 form-group" style="margin-bottom: 0;">
+                                <div class="col-sm-3 form-group">
                             <label for="field-type-{{ $index }}">{{ trans('cmdb.field_type') }}</label>
                             <select id="field-type-{{ $index }}" class="form-control" name="field_type[]" required>
                                         <option value="text" {{ $fType == 'text' ? 'selected' : '' }}>{{ trans('cmdb.text') }}</option>
@@ -151,9 +154,27 @@
                                         <option value="number" {{ $fType == 'number' ? 'selected' : '' }}>{{ trans('cmdb.number') }}</option>
                                         <option value="date" {{ $fType == 'date' ? 'selected' : '' }}>{{ trans('cmdb.date') }}</option>
                                         <option value="url" {{ $fType == 'url' ? 'selected' : '' }}>{{ trans('cmdb.url') }}</option>
+                                        <option value="checkbox" @selected($fType === 'checkbox')>{{ trans('cmdb.checkbox') }}</option>
+                                        <option value="list" @selected($fType === 'list')>{{ trans('cmdb.list') }}</option>
+                                    </select>
+                                    <div class="cm-boolean" style="margin-top:8px">
+                                        <input type="hidden" name="field_required[]" value="{{ $fRequired ? '1' : '0' }}">
+                                        <label for="field-required-{{ $index }}">
+                                            <input type="checkbox" id="field-required-{{ $index }}" class="field-required-toggle" @checked($fRequired)>
+                                            <span>{{ trans('cmdb.field_required') }}</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-sm-4 form-group field-list-source" @if($fType !== 'list') hidden @endif>
+                                    <label for="field-list-{{ $index }}">{{ trans('cmdb.list_source') }}</label>
+                                    <select id="field-list-{{ $index }}" class="form-control" name="field_list_id[]" @required($fType === 'list')>
+                                        <option value="">{{ trans('cmdb.select_list') }}</option>
+                                        @foreach($customLists as $customList)
+                                            <option value="{{ $customList->id }}" @selected($fList == $customList->id)>{{ $customList->name }}</option>
+                                        @endforeach
                                     </select>
                                 </div>
-                                <div class="col-md-1 text-center" style="margin-top: 25px;">
+                                <div class="col-sm-1 text-center" style="margin-top: 25px;">
                                     <button type="button" class="btn btn-danger btn-sm remove-field-btn" style="{{ $loop->first && count($fields) == 1 ? 'display:none;' : '' }}" title="{{ trans('cmdb.remove_field') }}" aria-label="{{ trans('cmdb.remove_field') }} {{ $index + 1 }}"><i class="fas fa-times" aria-hidden="true"></i></button>
                                 </div>
                             </div>
@@ -306,10 +327,15 @@
 
             $clone.find('input[name="field_name[]"]').attr('id', 'field-name-' + newIndex).prev('label').attr('for', 'field-name-' + newIndex);
             $clone.find('select[name="field_type[]"]').attr('id', 'field-type-' + newIndex).prev('label').attr('for', 'field-type-' + newIndex);
+            $clone.find('.field-required-toggle').prop('checked', false).attr('id', 'field-required-' + newIndex);
+            $clone.find('label[for^="field-required-"]').attr('for', 'field-required-' + newIndex);
+            $clone.find('[name="field_required[]"]').val('0');
             $clone.find('.remove-field-btn').attr('aria-label', @json(trans('cmdb.remove_field')) + ' ' + (newIndex + 1));
 
             $clone.find('input[type="text"]').val('');
-            $clone.find('select').val('text');
+            $clone.find('select[name="field_type[]"]').val('text');
+            $clone.find('select[name="field_list_id[]"]').val('').attr('id', 'field-list-' + newIndex).prev('label').attr('for', 'field-list-' + newIndex);
+            syncListSource($clone[0]);
 
             $('#dynamic-fields-container').append($clone);
             updateRemoveButtons();
@@ -322,6 +348,20 @@
             }
         });
 
+        function syncListSource(row) {
+            var isList = row.querySelector('[name="field_type[]"]').value === 'list';
+            var source = row.querySelector('.field-list-source');
+            source.hidden = !isList;
+            source.querySelector('select').required = isList;
+            if (!isList) { source.querySelector('select').value = ''; }
+        }
+        document.getElementById('dynamic-fields-container').addEventListener('change', function(event) {
+            if (event.target.name === 'field_type[]') { syncListSource(event.target.closest('.field-row')); }
+            if (event.target.classList.contains('field-required-toggle')) {
+                event.target.closest('.field-row').querySelector('[name="field_required[]"]').value = event.target.checked ? '1' : '0';
+            }
+        });
+        document.querySelectorAll('.field-row').forEach(syncListSource);
         updateRemoveButtons();
     });
 </script>

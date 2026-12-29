@@ -1050,6 +1050,17 @@ Route::prefix('cmdb')->name('cmdb.')->middleware(['auth'])->group(function () {
             ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')
                 ->push(trans('general.cmdb_report'), route('cmdb.reports')));
     });
+    Route::middleware('can:cmdb.types')->controller(\App\Http\Controllers\CmdbCustomListController::class)->group(function () {
+        Route::get('lists', 'index')->name('lists.index')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('home')->push(trans('cmdb.custom_lists'), route('cmdb.lists.index')));
+        Route::get('lists/create', 'create')->name('lists.create')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('cmdb.lists.index')->push(trans('cmdb.list_create'), route('cmdb.lists.create')));
+        Route::post('lists', 'store')->name('lists.store');
+        Route::get('lists/{list}/edit', 'edit')->whereNumber('list')->name('lists.edit')
+            ->breadcrumbs(fn (Trail $trail) => $trail->parent('cmdb.lists.index')->push(trans('cmdb.list_edit'), route('cmdb.lists.edit', request()->route('list'))));
+        Route::put('lists/{list}', 'update')->whereNumber('list')->name('lists.update');
+        Route::delete('lists/{list}', 'destroy')->whereNumber('list')->name('lists.destroy');
+    });
     Route::middleware('can:cmdb.types')->group(function () {
         Route::get('types/create', [\App\Http\Controllers\CmdbController::class, 'createType'])->name('types.create');
         Route::post('types', [\App\Http\Controllers\CmdbController::class, 'storeType'])->name('types.store');

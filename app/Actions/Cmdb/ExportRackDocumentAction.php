@@ -21,16 +21,25 @@ class ExportRackDocumentAction
         $pdf->writeHTML('<h1 style="color:#164864">'.e(trans('cmdb.documentation')).'</h1><p>'.e($room->site.' / '.$room->name).' · '.e(now()->format('Y-m-d H:i')).'</p>');
         foreach ($racks as $rack) {
             $rows = $mounts->where('rack_id', $rack->id);
-            $used = $rows->sum('height_u');
+            $positions = $rows->whereNull('parent_mount_id')->whereNotIn('kind', ['object', 'component']);
+            $used = $positions->sum('height_u');
             $pdf->writeHTML('<h2 style="color:#164864">'.e($rack->name).'</h2><p>'.e(trans('cmdb.capacity')).' '.$rack->capacity.' U · '.e(trans('cmdb.occupied')).' '.$used.' U · '.e(trans('cmdb.available')).' '.($rack->capacity - $used).' U<br>'.e(trans('cmdb.grid_row')).' '.$rack->grid_row.' · '.e(trans('cmdb.grid_col')).' '.$rack->grid_col.'</p>');
             $html = '<table border="1" cellpadding="5"><thead><tr bgcolor="#dcebf3"><th width="17%">U</th><th width="83%">'.e(trans('cmdb.devices')).'</th></tr></thead>';
             for ($u = $rack->capacity; $u >= 1; $u--) {
-                $row = $rows->first(fn (object $row): bool => $u >= $row->start_u && $u <= $row->top);
+                $row = $positions->first(fn (object $row): bool => $u >= $row->start_u && $u <= $row->top);
                 $html .= '<tr><td width="17%">U'.$u.'</td><td width="83%">'.e($row?->label ?? trans('cmdb.empty_slot')).'</td></tr>';
             }
             $pdf->writeHTML($html.'</table>');
-            foreach ($rows as $row) {
-                $pdf->writeHTML('<h3>'.e($row->label).' · U'.$row->start_u.'–U'.$row->top.'</h3><p>'.e($row->kind).' #'.$row->device_id.' · '.e($row->status).'</p>');
+            $ordered = collect();
+            foreach ($positions as $position) {
+                $ordered->push($position, ...$rows->where('parent_mount_id', $position->id)->all());
+            }
+            $ordered = $ordered->merge($rows->whereNull('parent_mount_id')->whereIn('kind', ['object', 'component']));
+            foreach ($ordered as $row) {
+                $position = $row->parent_mount_id
+                    ? trans('cmdb.installed_on').' '.($rows->firstWhere('id', $row->parent_mount_id)?->label ?? '')
+                    : (in_array($row->kind, ['object', 'component'], true) ? trans('cmdb.legacy_attachments') : 'U'.$row->start_u.'–U'.$row->top);
+                $pdf->writeHTML('<h3>'.e($row->label).' · '.e($position).'</h3><p>'.e($row->kind).' #'.$row->device_id.' · '.e($row->status).'</p>');
                 if (! $row->device) {
                     continue;
                 }

@@ -33,6 +33,9 @@
                   <!-- Listbox -->
                   <x-input.select
                       :name="$field->db_column_name()"
+                      :id="$field->db_column_name()"
+                      style="width: 100%;"
+                      data-width="100%"
                       :options="$field->formatFieldValuesAsArray()"
                       :selected="old($field->db_column_name(), Helper::customFieldFormValue($field, $item ?? null, $model))"
                       :required="$field->pivot->required == '1'"

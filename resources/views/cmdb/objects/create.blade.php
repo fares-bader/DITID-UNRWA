@@ -118,6 +118,7 @@
 <script nonce="{{ csrf_token() }}">
     $(document).ready(function() {
         var cmdbTypes = @json($types);
+        var customLists = {{ Illuminate\Support\Js::from($customLists) }};
         var previousValues = {{ Illuminate\Support\Js::from(old('dynamic_fields', $object->attributes ?? [])) }};
         var previousHierarchyValues = {
             location_id: @json(old('location_id', $object->location_id)),
@@ -204,15 +205,47 @@
                     var inputName = 'dynamic_fields[' + field.name + ']';
                     var $group = $('<div class="col-md-6 form-group">');
                     var $label = $('<label class="text-primary">').attr('for', id).text(field.name);
+                    var required = field.required === true;
+                    if (required) {
+                        $label.append(' ', $('<span class="text-danger" aria-hidden="true">').text('*'),
+                            $('<span class="sr-only">').text(' ' + @json(trans('cmdb.field_required'))));
+                    }
                     var $input;
 
                     if (field.type === 'textarea') {
                         $input = $('<textarea>', { class: 'form-control', name: inputName, rows: 2, id: id });
+                    } else if (field.type === 'checkbox') {
+                        var checked = [true, 1, '1'].includes(previousValues[field.name]);
+                        var $hidden = $('<input>', { type: 'hidden', name: inputName, value: '0' });
+                        $input = $('<input>', { type: 'checkbox', name: inputName, value: '1', id: id }).prop('checked', checked);
+                        $input.attr('aria-required', required ? 'true' : 'false');
+                        if (required) {
+                            $input.attr('aria-describedby', id + '-help');
+                        }
+                        var $state = $('<span>').text(checked ? @json(trans('cmdb.boolean_true')) : @json(trans('cmdb.boolean_false')));
+                        $input.on('change', function() {
+                            $state.text(this.checked ? @json(trans('cmdb.boolean_true')) : @json(trans('cmdb.boolean_false')));
+                        });
+                        $group.append($label, $hidden, $('<div class="cm-boolean">').append($('<label>').append($input, ' ', $state)));
+                        if (required) {
+                            $group.append($('<p class="help-block">', { id: id + '-help' }).text(@json(trans('cmdb.required_boolean_help'))));
+                        }
+                        $row.append($group);
+                        return;
+                    } else if (field.type === 'list') {
+                        var source = customLists[field.list_id];
+                        var choices = source ? source.values.slice() : [];
+                        var saved = previousValues[field.name];
+                        if (typeof saved === 'string' && saved !== '' && !choices.includes(saved)) { choices.push(saved); }
+                        $input = $('<select>', { class: 'form-control', name: inputName, id: id });
+                        $input.append($('<option>', { value: '', text: @json(trans('cmdb.select_list_value')) }));
+                        choices.forEach(function(value) { $input.append($('<option>', { value: value, text: value })); });
                     } else {
                         var inputType = ['text', 'number', 'date', 'url'].includes(field.type) ? field.type : 'text';
                         $input = $('<input>', { type: inputType, class: 'form-control', name: inputName, id: id });
                     }
 
+                    $input.prop('required', required).attr('aria-required', required ? 'true' : 'false');
                     $input.val(previousValues[field.name] ?? '');
                     $group.append($label, $input);
                     $row.append($group);

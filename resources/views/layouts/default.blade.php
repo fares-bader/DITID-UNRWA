@@ -69,6 +69,9 @@
         .workflow-filters .form-group:first-child { flex:2 1 260px; }
         .workflow-filters .form-control { width:100%; }
         .cmdb-modal .modal-body { overflow-x:auto; }
+        fieldset[name="custom-fields"] { min-width:0; }
+        fieldset[name="custom-fields"] .select2-container { width:100% !important; max-width:100%; min-width:0; }
+        fieldset[name="custom-fields"] .select2-selection__rendered { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .cmdb-modal .select2-container { max-width:100%; min-width:0; }
         .cmdb-modal .select2-selection__choice { max-width:95%; white-space:normal; overflow-wrap:anywhere; }
         .table-bulk-toolbar { padding-top:10px; width: min(100%, 440px); max-width:100%; }
@@ -504,6 +507,11 @@
         <li {!! (Request::is('cmdb/types*') ? ' class="active" aria-current="page"' : '') !!}>
             <a href="{{ route('cmdb.types.index') }}"><i class="fas fa-sitemap fa-fw" aria-hidden="true"></i> {{ trans('general.cmdb_types_nav') }}</a>
         </li>
+        @can('cmdb.types')
+        <li @class(['active' => request()->routeIs('cmdb.lists.*')])>
+            <a href="{{ route('cmdb.lists.index') }}"><i class="fas fa-list-ul fa-fw" aria-hidden="true"></i> {{ trans('cmdb.custom_lists') }}</a>
+        </li>
+        @endcan
         @can('cmdb.reports')
         <li {!! (Request::is('cmdb/reports*') ? ' class="active" aria-current="page"' : '') !!}>
             <a href="{{ route('cmdb.performance') }}"><i class="fas fa-chart-line fa-fw" aria-hidden="true"></i> {{ trans('general.cmdb_report') }}</a>

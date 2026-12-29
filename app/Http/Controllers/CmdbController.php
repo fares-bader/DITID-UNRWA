@@ -6,9 +6,11 @@ use App\Actions\Cmdb\AnalyzeImpactAction;
 use App\Actions\Cmdb\BuildInfrastructureMapAction;
 use App\Http\Requests\LinkCmdbObjectsRequest;
 use App\Http\Requests\SaveCmdbObjectRequest;
+use App\Http\Requests\SaveCmdbObjectTypeRequest;
 use App\Http\Requests\UpdateCmdbStatusRequest;
 use App\Models\Actionlog;
 use App\Models\Asset;
+use App\Models\CmdbCustomList;
 use App\Models\CmdbObject;
 use App\Models\CmdbObjectType;
 use App\Models\Department;
@@ -47,49 +49,29 @@ class CmdbController extends Controller
         }
         $typeObjects = $type->objects()->with('type')->orderBy('name')->paginate(10);
 
-        return view('cmdb.types.show', compact('type', 'typeObjects'));
+        $customLists = CmdbCustomList::whereIn('id', collect($type->schema_definition ?? [])->pluck('list_id')->filter())->get()->keyBy('id');
+
+        return view('cmdb.types.show', compact('type', 'typeObjects', 'customLists'));
     }
 
     public function createType()
     {
         $user = Auth::user();
 
-        return view('cmdb.types.create', $this->hierarchyOptions());
+        return view('cmdb.types.create', $this->hierarchyOptions() + ['customLists' => CmdbCustomList::orderBy('name')->get()]);
     }
 
-    public function storeType(Request $request)
+    public function storeType(SaveCmdbObjectTypeRequest $request): RedirectResponse
     {
         $user = Auth::user();
 
-        $request->validate([
-            'name' => 'required|string|max:255|unique:cmdb_object_types',
-            'icon' => 'nullable|string|max:50',
-            'description' => 'nullable|string',
-            'default_location_id' => 'nullable|integer|exists:locations,id',
-            'default_sublocation_id' => 'nullable|integer|exists:locations,id',
-            'default_department_id' => 'nullable|integer|exists:departments,id',
-            'default_subdepartment_id' => 'nullable|integer|exists:departments,id',
-            'field_name' => 'required|array',
-            'field_type' => 'required|array',
-        ]);
-
         $this->validateTypeDefaults($request);
-
-        $schema = [];
-        foreach ($request->field_name as $index => $fieldName) {
-            if (! empty($fieldName)) {
-                $schema[] = [
-                    'name' => $fieldName,
-                    'type' => $request->field_type[$index] ?? 'text',
-                ];
-            }
-        }
 
         CmdbObjectType::create([
             'name' => $request->name,
             'icon' => $request->icon ?: 'fas fa-server',
             'description' => $request->description,
-            'schema_definition' => $schema,
+            'schema_definition' => $request->fieldSchema(),
             'is_service' => $request->boolean('is_service'),
             'default_location_id' => $request->input('default_location_id') ?: null,
             'default_sublocation_id' => $request->input('default_sublocation_id') ?: null,
@@ -106,46 +88,22 @@ class CmdbController extends Controller
         $type = CmdbObjectType::findOrFail($id);
         $this->authorizeTypeChange($type);
 
-        return view('cmdb.types.create', array_merge($this->hierarchyOptions(), compact('type')));
+        return view('cmdb.types.create', $this->hierarchyOptions() + compact('type') + ['customLists' => CmdbCustomList::orderBy('name')->get()]);
     }
 
-    public function updateType(Request $request, $id)
+    public function updateType(SaveCmdbObjectTypeRequest $request, int $id): RedirectResponse
     {
         $user = Auth::user();
         $type = CmdbObjectType::findOrFail($id);
         $this->authorizeTypeChange($type);
 
-        $request->validate([
-            'name' => 'required|string|max:255|unique:cmdb_object_types,name,'.$type->id,
-            'icon' => 'nullable|string|max:50',
-            'description' => 'nullable|string',
-            'default_location_id' => 'nullable|integer|exists:locations,id',
-            'default_sublocation_id' => 'nullable|integer|exists:locations,id',
-            'default_department_id' => 'nullable|integer|exists:departments,id',
-            'default_subdepartment_id' => 'nullable|integer|exists:departments,id',
-            'field_name' => 'nullable|array',
-            'field_type' => 'nullable|array',
-        ]);
-
         $this->validateTypeDefaults($request);
-
-        $schema = [];
-        if ($request->has('field_name')) {
-            foreach ($request->field_name as $index => $fieldName) {
-                if (! empty($fieldName)) {
-                    $schema[] = [
-                        'name' => $fieldName,
-                        'type' => $request->field_type[$index] ?? 'text',
-                    ];
-                }
-            }
-        }
 
         $type->update([
             'name' => $request->name,
             'icon' => $request->icon ?: 'fas fa-server',
             'description' => $request->description,
-            'schema_definition' => $schema,
+            'schema_definition' => $request->fieldSchema(),
             'is_service' => $request->boolean('is_service'),
             'default_location_id' => $request->input('default_location_id') ?: null,
             'default_sublocation_id' => $request->input('default_sublocation_id') ?: null,
@@ -356,7 +314,9 @@ class CmdbController extends Controller
         }
         $people = User::orderBy('first_name')->orderBy('last_name')->get(['id', 'username', 'first_name', 'last_name', 'display_name']);
 
-        return view('cmdb.objects.create', compact('object', 'types', 'people', 'source') + $this->hierarchyOptions());
+        $customLists = CmdbCustomList::orderBy('name')->get(['id', 'name', 'values'])->keyBy('id');
+
+        return view('cmdb.objects.create', compact('object', 'types', 'people', 'source', 'customLists') + $this->hierarchyOptions());
     }
 
     public function storeObject(SaveCmdbObjectRequest $request): RedirectResponse
@@ -422,7 +382,7 @@ class CmdbController extends Controller
         if (! app(CmdbPolicy::class)->location($request->user(), $site)) {
             throw ValidationException::withMessages(['location_id' => trans('cmdb.outside')]);
         }
-        $data['attributes'] = array_replace($object->attributes ?? [], $request->validated('dynamic_fields') ?? []);
+        $data['attributes'] = array_replace($object->attributes ?? [], $request->dynamicValues());
         foreach (['sublocation_id', 'subdepartment_id'] as $field) {
             $data[$field] ??= null;
         }

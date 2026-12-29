@@ -61,7 +61,7 @@
                                 @if($obj->attributes)
                                     <details><summary class="text-primary" style="cursor:pointer">{{ trans('general.cmdb_properties') }}</summary>
                                         @foreach($obj->attributes as $key => $val)
-                                            <div><b>{{ $key }}</b> · {{ is_array($val) ? implode(', ', $val) : $val }}</div>
+                                            <div><b>{{ $key }}</b> · {{ is_bool($val) ? trans($val ? 'cmdb.boolean_true' : 'cmdb.boolean_false') : (is_array($val) ? implode(', ', $val) : $val) }}</div>
                                         @endforeach
                                     </details>
                                 @endif
